@@ -1,78 +1,103 @@
 # Archetypes
 
-A proposal: the build-arounds each pool leans to, after Slay the Spire's archetypes [1]. Cards named but not in `core/cards.ts` are new. Not implemented.
+A proposal: how weapon and class pools build together, after Slay the Spire's archetypes [1]. Cards marked *new* are not in `core/cards.ts`. Not implemented.
 
-Draw is rare and deliberate: Tactical Reload and Adrenaline. A card that moves, Aims or Blocks does only that.
+## Principles
 
-## Archetypes
+1. **Weapon owns delivery.** How damage arrives, on five axes: **Hits** (per card), **Reach** (range, line of sight), **Area** (tiles), **Push** (Knockback, Pull), **Tempo** (cost, moves).
+2. **Class owns riders and payoffs.** A class rule changes what each hit carries or what it rewards. Class cards rarely deal damage alone.
+3. **Uniqueness is multiplication.** One class rule reads differently through each weapon's axes. The board is the third multiplier.
+4. **Neither pool wins alone.** Weapon cards without a rider are plain damage; riders without delivery have nothing to ride. A viable deck takes from both.
+5. **Simple rules.** Each rule is one line on one axis; depth comes from crossing them, not from long text.
 
-| Archetype | Payoffs | Enablers | Board |
+Draw stays rare: Tactical Reload and Adrenaline. A card that moves, Aims or Blocks does only that.
+
+## Weapons
+
+Axes: L low, M mid, H high.
+
+| Weapon | Hits | Reach | Area | Push | Tempo |
+| --- | --- | --- | --- | --- | --- |
+| Rifle | M | M | L | M | M |
+| Sniper Rifle | L | H | L | L | L |
+| Shotgun | M | L | M | H | M |
+| SMG | H | L | L | L | H |
+| Machine Gun | H | H | M | L | L |
+| Twin Pistols | H | M | L | L | H |
+| Hammer | L | L | H | H | M |
+| Sword | M | L | M | L | H |
+| Shield | L | L | L | M | L |
+| Fists | M | L | L | H | H |
+
+Delivery archetypes and key cards:
+
+| Weapon | Archetypes | Key cards |
+| --- | --- | --- |
+| Rifle | Multi-hit, Displace, Kite | Double Tap, Barrage, Concussive Blast, Grapple Shot, Hit and Run, Frag Charge |
+| Sniper Rifle | Aim, Kite | Steady Aim, Bipod, Reposition, Railgun, Kill Shot, Called Shot |
+| Shotgun | Displace, Cleave | Slug Round, Concussive Blast, Point Blank, Scattershot (*new*: 3 hits, range 2, area 1) |
+| SMG | Multi-hit, Kite | Fan the Hammer, Barrage, Double Tap, Flank, Hit and Run |
+| Machine Gun | Multi-hit, Aim, Cleave | Barrage, Bipod, Frag Charge, Railgun, Sweep (*new*: 4 hits, 3-tile line) |
+| Twin Pistols | Multi-hit, Kite | Fan the Hammer, Double Tap, Hit and Run, Grapple Shot |
+| Hammer | Displace, Cleave | Uppercut, Shoulder Charge, Seismic Slam, Haymaker |
+| Sword | Cleave, Multi-hit, Armor | Whirlwind, Flurry (*new*: 4 hits, range 1), Riposte, Take Cover |
+| Shield | Armor, Displace | Shield Wall, Riposte, Shoulder Charge, Shield Bash (*new*: damage = Block) |
+| Fists | Multi-hit, Displace | Point Blank, Uppercut, Combo (*new*: 3 hits, Knockback 1 on the last) |
+
+Shared enablers: Hot Loads (per hit), Bipod (Aim), Lure (Area, Displace), Jump Jets (Tempo).
+
+## Classes
+
+| Class | Rule | Rider and payoff cards | Non-damage cards |
 | --- | --- | --- | --- |
-| **Aim** (one big hit) | Aimed Shot, Kill Shot, Railgun, Headshot | Steady Aim, Bipod, Reposition, Spotter Drone | High ground, long sight lines |
-| **Mark** (execute) | Kill Shot, Hollow Points, Lock-On Beacon | Called Shot, Hunter's Mark, Headshot, Tracer Feed | Range, line of sight |
-| **Multi-hit** (per-hit stacking) | Fan the Hammer, Barrage, Spray | Hot Loads, Incendiary, Cryo Payload, Ricochet | Short range, open lanes |
-| **Burn** | Napalm Sprayer, Spore Rounds, Thermal Shock | Fireball, Flame Jet, Napalm Burst, Incendiary | Fuel tanks, swamp gas |
-| **Chill** (control) | Shatter Charge, Frost Snare, Cryo Coil | Frost Ray, Flash Freeze, Cryo Burst, Cryo Payload | Water |
-| **Displace** (Impact, falls) | Impact Driver, Topple Charges, Concussion Shells | Buckshot, Slug Round, Uppercut, Shoulder Charge, Grapple Shot, Lure | Walls, chasms, ledges |
-| **Armor** (Block, outlast) | Riposte, Iron Hide, Reactive Bracing | Defend, Shield Wall, Plating, Holy Shield, Shield Bash | Choke points, cover |
-| **Kite** (Retreat, dodge intents) | Hit and Run, Smoke Screen | Fall Back, Reposition, Jump Jets, Shadow Step | Range, walls between |
-| **Cleave** (area) | Whirlwind, Seismic Slam, Overkill Relay, Volatile | Frag Charge, Hammer Blow, Ground Slam, Lure | Packed clusters, Kill box |
+| Vanguard | Moved this turn: hits deal 2 more damage. | Charge, Heroic Leap, Momentum (*new*: Impact: gain Block 4) | Rally, Jump Jets |
+| Powerhouse | End of turn, not moved: Block becomes **Armor**. | Ground Slam, Iron Hide, Meteor Strike, Bulwark Slam (*new*: deal Armor ×2) | Plating, Brace (*new*: Block 8, Aim 4) |
+| Deadeye | First hit each turn: **Mark** 1. Unspent **Aim** is kept. | Headshot, Spotter Drone, Lock-On Beacon, Executioner's Cut (*new*: range 1, 3 more damage per Mark) | Steady Aim, Range Finder (*new*: next attack +3 range) |
+| Beacon | Per tile of **Retreat**, gain **Block** 1. On kill, heal 2. | Holy Shield, Blinding Light, Rebuke (*new*: deal Block to an adjacent alien) | Healing Light, Field Medic |
+| Gadgeteer | Each tile an area hits leaves a **Turret** (*new*): end of turn, deal 2 to an alien on it. | Drone Strike, Shock Coil, Overclock, Designator (*new*: target's tile and adjacent count as area) | Turret Drop (*new*: place 2 Turrets), Overclock |
+| Pyro | On hit, apply **Burn** 1. At most 3 per card. | Fireball, Flame Jet, Napalm Sprayer, Ignite (*new*: **Consume** Burn, deal 3 per stack) | Spore Rounds, Firebreak (*new*: Burn 2 on a tile) |
+| Cryo | **Chilled** aliens take **Knockback** 1 more. Knocked into water with Chill: **Freeze**. | Frost Ray, Flash Freeze, Cryo Coil, Shatter Charge, Cold Snap (*new*: Chill 3, then deal 2 per Chill) | Frost Snare, Ice Wall (*new*: freeze a water tile into a wall) |
+| Phantom | Hits from behind on a **Marked** alien deal 2×. | Backstab, Cloak, Lock-On Beacon, Mark the Prey (*new*: Mark 2, range 6) | Shadow Step, Cloak |
 
-Cancels steer hybrids: Burn and Chill Quench unless Thermal Shock bridges them; Displace knocks a target out of a Cleave's area unless Lure regroups it.
+## Matrix
 
-## Pools
+Each cell: the build and its play pattern. **Bridge** names the card a cell needs.
 
-Weapons, 2 to 3 each:
-
-- **Rifle:** Multi-hit, Mark, Kite.
-- **Sniper:** Aim, Mark, Kite.
-- **Shotgun:** Displace, Multi-hit (new: Scattershot, many hits at range 2).
-- **SMG:** Multi-hit, Kite.
-- **LMG:** Aim, Multi-hit, Cleave.
-- **Pistols:** Multi-hit, Mark, Kite.
-- **Hammer:** Displace, Cleave.
-- **Sword:** Cleave, Armor (Riposte), Multi-hit (new: Flurry).
-- **Shield:** Armor, Displace.
-- **Fists:** Displace, Multi-hit.
-
-Classes:
-
-- **Assault:** Displace (Charge), Armor (Rally).
-- **Heavy:** Cleave, Armor.
-- **Sniper:** Mark, Aim.
-- **Support:** Armor, Kite (new: heal on Retreat).
-- **Engineer:** Multi-hit, Cleave (new: turrets as area).
-- **Pyro:** Burn, Cleave.
-- **Cryo:** Chill, Kite (Chill slows pursuers).
-- **Phantom:** Mark (Backstab on Marked), Kite (Cloak, Shadow Step).
-
-## Overlap
-
-Shared archetypes, weapon by class. Two shared is a focused build; one is a hybrid; none is weak.
-
-| | Assault | Heavy | Sniper | Support | Engineer | Pyro | Cryo | Phantom |
+| | Vanguard | Powerhouse | Deadeye | Beacon | Gadgeteer | Pyro | Cryo | Phantom |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Rifle | – | – | Mark | Kite | Multi | – | Kite | Mark, Kite |
-| Sniper | – | – | Aim, Mark | Kite | – | – | Kite | Mark, Kite |
-| Shotgun | Displace | – | – | – | Multi | – | – | – |
-| SMG | – | – | – | Kite | Multi | – | Kite | Kite |
-| LMG | – | Cleave | Aim | – | Multi, Cleave | Cleave | – | – |
-| Pistols | – | – | Mark | Kite | Multi | – | Kite | Mark, Kite |
-| Hammer | Displace | Cleave | – | – | Cleave | Cleave | – | – |
-| Sword | Armor | Cleave, Armor | – | Armor | Multi, Cleave | Cleave | – | – |
-| Shield | Displace, Armor | Armor | – | Armor | – | – | – | – |
-| Fists | Displace | – | – | – | Multi | – | – | – |
+| Rifle | Skirmisher: Flank, then Double Tap moved | Gun nest: hold a lane, Frag behind Armor | Marksman: Mark, then Barrage on it | Fall-back fire: Hit and Run banks Block | Grenadier: Frag lays Turrets | Tracer fire: 3 Burn per Barrage | Push line: Concussive slides Chilled far | Picket: Grapple to turn it, shoot its back |
+| Sniper Rifle | Drop shot: Jump Jets to high ground, Railgun. **Bridge**: Momentum | Bunker: Bipod, Armor, kept still. **Bridge**: Brace | Deadshot: kept Aim stacks to one Railgun | Overwatch: Retreat, Block, Aim again | Painter: mark a cluster for Turrets. **Bridge**: Designator | Detonator: few big Burns, Ignite to cash. **Bridge**: Ignite | Pin shot: Chill, then Freeze at range | Assassin: Mark at range, Shadow Step behind |
+| Shotgun | Breacher: Rush, Slug into a wall | Doorkeeper: hold the choke, Slug what enters | Close Mark: Point Blank Marks, Slug cashes | Recoil: Slug, Retreat, Block | Spread mines: Scattershot carpets Turrets | Dragon's breath: Scattershot Burns a cluster | Ice ram: Chilled aliens slide into water | Back blast: Slug turns it, step behind |
+| SMG | Run and gun: Flank, Fan the Hammer moved | Spray wall: Fan behind Block. **Bridge**: Brace | Hose Mark: one Mark, many hits on it. **Bridge**: Range Finder | Strafe: Hit and Run loops Block | Zone spray: Barrage onto Turret tiles. **Bridge**: Designator | Wildfire: stacks per hit, cap per card | Frost spray: Chill fast, Concussive to Freeze. **Bridge**: Cold Snap | Shiv gun: behind, Fan on Marked |
+| Machine Gun | Walking fire: short move, Sweep | Emplacement: Armor and Barrage, never moves | Suppress: Bipod and Mark, Railgun | Covering fire: Sweep, Retreat behind it | Killing field: Sweep lines of Turrets | Firewall: Sweep Burns a line | Ice line: Sweep Chills, Lure into water | Crossfire: Mark, flank with Shadow Step. **Bridge**: Shadow Step |
+| Twin Pistols | Gunslinger: Flank, Fan moved | Duelist stance: Double Tap behind Armor. **Bridge**: Brace | Quickdraw: Called Shot, Fan on Mark | Dancer: Hit and Run, heal on kills | Trick shots: Grapple into Turret tiles. **Bridge**: Designator | Tracer pistols: Burn on every hit | Pistol chill: Frost Ray, Grapple into water | Shadow duelist: Grapple turns it, Fan its back |
+| Hammer | Wrecker: Shoulder Charge, Impact Block | Anvil: Seismic Slam from a held tile | Execute: Haymaker on Marked. **Bridge**: Executioner's Cut | Pulse: Seismic, Retreat, Rebuke | Quake: Seismic lays a ring of Turrets | Cluster fire: knockback spreads Burn into packs | Shatter: Chilled knocked far, Freeze or fall. **Bridge**: Shatter Charge (Thaw) | Crusher: knock it, then behind. **Bridge**: Lock-On Beacon (Lock Lost) |
+| Sword | Blitz: Rush, Flurry moved | Riposte wall: Block to Armor, Riposte | Duel: Flurry on Marked. **Bridge**: Executioner's Cut | Guardian: Take Cover, Riposte | Blade ring: Whirlwind lays Turrets | Flame blade: Flurry Burns, Whirlwind spreads | Frostbite: Flurry Chills to Freeze. **Bridge**: Cold Snap | Ronin: behind, Flurry on Marked |
+| Shield | Battering ram: Shoulder Charge in, Impact Block | Fortress: Shield Wall to Armor, Bulwark Slam | Shield throw: Mark, then Shield Bash. **Bridge**: Range Finder | Aegis: Block, heal, outlast | Bastion: Turret Drop, hold the line | Brand: Shield Bash Burns, Ignite. **Bridge**: Ignite | Glacier: Ice Wall, Chilled into walls | Bodyguard: Shove to turn it, Bash its back. **Bridge**: Lock-On Beacon |
+| Fists | Brawler: Rush, Combo moved | Iron fist: plant, Combo for Armor | Pressure points: Combo on Marked. **Bridge**: Executioner's Cut | Clinch: Combo, Retreat, Block | Sapper: Uppercut into Turret tiles. **Bridge**: Turret Drop | Burning fists: Combo stacks 3 Burn | Ice fist: Uppercut Chilled into water | Prowler: behind, Combo on Marked |
 
-Burn and Chill stay class-led: neutral Powers (Incendiary, Cryo Payload) carry them onto any Multi-hit weapon, so every Multi gun pairs with Pyro or Cryo through per-hit stacking.
+Bridges by count: Designator 3, Executioner's Cut 3, Brace 3, Lock-On Beacon 2, Range Finder 2, Cold Snap 2, Ignite 2, others 1.
 
-## Weak pairings and fixes
+## Board
 
-- **Melee with Sniper class:** nothing shared. Add a melee Mark payoff: Executioner's Cut, more damage on a Marked target at range 1. Fixes Sword, Fists and Hammer with Sniper and Phantom.
-- **Melee with Cryo:** nothing shared. Chill on melee: Frost Knuckles (Fists), Shatter on Impact (Hammer). Chill an alien, then Displace it into water.
-- **Shotgun:** one archetype, Displace, and only Assault shares it. Add Multi-hit (Scattershot) so it meets Pyro and Cryo through per-hit Powers, and a Shotgun Kite card (Recoil Step: hit, then Retreat 2).
-- **Blademasters with guns:** the doctrine favours range 1, which guns barely have. Point Blank and Flank carry it; add a gun bayonet card (Bayonet: range 1, Mark 1) to share Mark.
-- **Heavy with ranged guns:** shares only Cleave with LMG. Meteor Strike and Frag Charge make Cleave a gun build; add a Heavy Aim card (Brace: Block and Aim) to meet Sniper and Rifle.
-- **Assault with Kite guns:** Assault charges in, Kite steps out. Hit and Run and Jump Jets bridge them: in, strike, out.
+| Terrain | Favours | Why |
+| --- | --- | --- |
+| Water | Cryo × Push (Hammer, Shotgun, Fists) | Knocked in with Chill: Freeze |
+| Ledges, chasms | Vanguard, Cryo × Push | Falls; Chill slides further |
+| Walls | Shotgun, Hammer, Shield | Impact |
+| High ground | Deadeye, Sniper Rifle, Machine Gun | Reach and Crit |
+| Swamp gas, fuel | Pyro × Area | Burn spreads |
+| Choke points | Powerhouse, Gadgeteer | Holding still; Turrets on one lane |
+| Open ground | Phantom, Beacon × Kite | Room to circle and Retreat |
+
+## Guardrails
+
+1. **Per-hit riders cap per card.** Pyro's 3 Burn per card stops Multi-hit × Pyro from dwarfing the rest; Hot Loads stays the one uncapped per-hit scaler.
+2. **Single-hit weapons get per-stack payoffs.** Ignite, Cold Snap, Executioner's Cut and Kill Shot pay per stack, so few big hits match many small ones.
+3. **Each class rule needs a weapon axis.** Vanguard needs Tempo, Gadgeteer Area, Cryo Push, Phantom Reach or Tempo. A missing axis takes a bridge, never a dead cell.
+4. **Cancels steer hybrids.** Quench (Burn and Chill), Thaw (Displace a Frozen alien) and Lock Lost (Displace a Marked one) punish mixing until the bridge: Thermal Shock, Shatter Charge, Lock-On Beacon.
+5. **Classes rarely deal damage alone.** A class card's damage is at most a weapon common's; its value is the rider.
+6. **Bridges are commons or rares,** offered in both pools' rewards, so a cell's bridge turns up in a run.
 
 ## Sources
 
