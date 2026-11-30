@@ -1,6 +1,6 @@
 # Archetypes
 
-A proposal: how weapon and class pools build together, after Slay the Spire's archetypes [1]. Cards marked *new* are not in `core/cards.ts`. Not implemented.
+How weapon and class pools build together, after Slay the Spire's archetypes [1]. Numbers live in `core/classes.ts` and `core/cards.ts`; `npm run -s sim -- --cross` reports each cell.
 
 ## Principles
 
@@ -35,29 +35,31 @@ Delivery archetypes and key cards:
 | --- | --- | --- |
 | Rifle | Multi-hit, Displace, Kite | Double Tap, Barrage, Concussive Blast, Grapple Shot, Hit and Run, Frag Charge |
 | Sniper Rifle | Aim, Kite | Steady Aim, Bipod, Reposition, Railgun, Kill Shot, Called Shot |
-| Shotgun | Displace, Cleave | Slug Round, Concussive Blast, Point Blank, Scattershot (*new*: 3 hits, range 2, area 1) |
+| Shotgun | Displace, Cleave | Slug Round, Concussive Blast, Point Blank, Scattershot (3 hits, range 2, area 1) |
 | SMG | Multi-hit, Kite | Fan the Hammer, Barrage, Double Tap, Flank, Hit and Run |
-| Machine Gun | Multi-hit, Aim, Cleave | Barrage, Bipod, Frag Charge, Railgun, Sweep (*new*: 4 hits, 3-tile line) |
+| Machine Gun | Multi-hit, Aim, Cleave | Barrage, Bipod, Frag Charge, Railgun, Sweep (4 hits, 3-tile line) |
 | Twin Pistols | Multi-hit, Kite | Fan the Hammer, Double Tap, Hit and Run, Grapple Shot |
 | Hammer | Displace, Cleave | Uppercut, Shoulder Charge, Seismic Slam, Haymaker |
-| Sword | Cleave, Multi-hit, Armor | Whirlwind, Flurry (*new*: 4 hits, range 1), Riposte, Take Cover |
-| Shield | Armor, Displace | Shield Wall, Riposte, Shoulder Charge, Shield Bash (*new*: damage = Block) |
-| Fists | Multi-hit, Displace | Point Blank, Uppercut, Combo (*new*: 3 hits, Knockback 1 on the last) |
+| Sword | Cleave, Multi-hit, Armor | Whirlwind, Flurry (4 hits, range 1), Riposte, Take Cover |
+| Shield | Armor, Displace | Shield Wall, Riposte, Shoulder Charge, Shield Bash (its Strike: damage = Block) |
+| Fists | Multi-hit, Displace | Point Blank, Uppercut, Combo (3 hits, Knockback 1) |
 
-Shared enablers: Hot Loads (per hit), Bipod (Aim), Lure (Area, Displace), Jump Jets (Tempo).
+Shared enablers: Hot Loads (per hit), Bipod (Aim), Lure (Area, Displace).
 
 ## Classes
 
 | Class | Rule | Rider and payoff cards | Non-damage cards |
 | --- | --- | --- | --- |
-| Vanguard | Moved this turn: hits deal 2 more damage. | Charge, Heroic Leap, Momentum (*new*: Impact: gain Block 4) | Rally, Jump Jets |
-| Powerhouse | End of turn, not moved: Block becomes **Armor**. | Ground Slam, Iron Hide, Meteor Strike, Bulwark Slam (*new*: deal Armor ×2) | Plating, Brace (*new*: Block 8, Aim 4) |
-| Deadeye | First hit each turn: **Mark** 1. Unspent **Aim** is kept. | Headshot, Spotter Drone, Lock-On Beacon, Executioner's Cut (*new*: range 1, 3 more damage per Mark) | Steady Aim, Range Finder (*new*: next attack +3 range) |
-| Beacon | Per tile of **Retreat**, gain **Block** 1. On kill, heal 2. | Holy Shield, Blinding Light, Rebuke (*new*: deal Block to an adjacent alien) | Healing Light, Field Medic |
-| Gadgeteer | Each tile an area hits leaves a **Turret** (*new*): end of turn, deal 2 to an alien on it. | Drone Strike, Shock Coil, Overclock, Designator (*new*: target's tile and adjacent count as area) | Turret Drop (*new*: place 2 Turrets), Overclock |
-| Pyro | On hit, apply **Burn** 1. At most 3 per card. | Fireball, Flame Jet, Napalm Sprayer, Ignite (*new*: **Consume** Burn, deal 3 per stack) | Spore Rounds, Firebreak (*new*: Burn 2 on a tile) |
-| Cryo | **Chilled** aliens take **Knockback** 1 more. Knocked into water with Chill: **Freeze**. | Frost Ray, Flash Freeze, Cryo Coil, Shatter Charge, Cold Snap (*new*: Chill 3, then deal 2 per Chill) | Frost Snare, Ice Wall (*new*: freeze a water tile into a wall) |
-| Phantom | Hits from behind on a **Marked** alien deal 2×. | Backstab, Cloak, Lock-On Beacon, Mark the Prey (*new*: Mark 2, range 6) | Shadow Step, Cloak |
+| Vanguard | Moved by a card this turn: hits deal 2 more damage. | Charge, Heroic Leap | Rally, Jump Jets, Momentum (Move 2, Block 4) |
+| Powerhouse | End of turn, not moved by a card: Block becomes **Armor**, to at most 10. | Ground Slam, Iron Hide, Meteor Strike, Bulwark Slam (deal Armor) | Plating, Brace (Block 8, Aim 4) |
+| Deadeye | First hit each turn: **Mark** 1. Unspent **Aim** is kept. | Headshot, Spotter Drone, Lock-On Beacon, Executioner's Cut (range 1, 3 more damage per Mark) | Hunter's Mark, Range Finder (next attack 3 more range) |
+| Beacon | Per tile of **Retreat**, gain **Block** 1. On kill, heal 2. | Holy Shield, Blinding Light, Rebuke (deal Block to an adjacent alien) | Healing Light, Field Medic |
+| Gadgeteer | Each tile an area attack hits gets a **Turret**: end of turn, deal 2 to the alien on it; at most 8. | Drone Strike, Shock Coil | Designator (Turrets on the target's tile and adjacent), Turret Drop (Turrets under the 2 nearest aliens), Overclock |
+| Pyro | On hit, apply **Burn** 1. At most 3 per card. | Fireball, Flame Jet, Napalm Sprayer, Ignite (**Consume** Burn, deal 3 per stack) | Spore Rounds, Firebreak (fire on the target's tile and adjacent) |
+| Cryo | **Chilled** aliens take **Knockback** 1 more. **Impact** on water with Chill: **Freeze**. | Frost Ray, Flash Freeze, Cryo Coil, Shatter Charge, Cold Snap (Chill 3, then deal 2 per Chill) | Frost Snare, Ice Wall (Chill 2; ice wall behind the target) |
+| Phantom | Hits from behind on a **Marked** alien deal 2×. | Backstab, Cloak, Lock-On Beacon, Mark the Prey (Mark 2, range 6) | Shadow Step, Cloak |
+
+An alien faces the way it last walked; driven, it turns away from the hero. A hit out of **Cloak** counts as from behind.
 
 ## Matrix
 
@@ -97,7 +99,33 @@ Bridges by count: Designator 3, Executioner's Cut 3, Brace 3, Lock-On Beacon 2, 
 3. **Each class rule needs a weapon axis.** Vanguard needs Tempo, Gadgeteer Area, Cryo Push, Phantom Reach or Tempo. A missing axis takes a bridge, never a dead cell.
 4. **Cancels steer hybrids.** Quench (Burn and Chill), Thaw (Displace a Frozen alien) and Lock Lost (Displace a Marked one) punish mixing until the bridge: Thermal Shock, Shatter Charge, Lock-On Beacon.
 5. **Classes rarely deal damage alone.** A class card's damage is at most a weapon common's; its value is the rider.
-6. **Bridges are commons or rares,** offered in both pools' rewards, so a cell's bridge turns up in a run.
+6. **Bridges are commons or rares,** class cards offered twice as often to the weapons they bridge, being in both pools, so a cell's bridge turns up in a run.
+
+## Checklist
+
+Starting deck (weapon):
+1. Plays the weapon's shape.
+2. Works with no class: plain, but wins easy fights.
+3. Has a reason to move: guns Advance and Fall Back, melee Defend.
+4. Leaves axis gaps for rewards.
+
+Class rule:
+5. One line, always on, touching most hits or turns.
+6. Reads differently through each weapon.
+7. Deals no damage alone.
+
+Each cross:
+8. Has a name and a play pattern.
+9. Viable: near the mean win rate, no dead cells.
+10. Its best version takes from both pools.
+11. The class's needed weapon axis is present or bridged.
+12. Its bridge turns up in runs.
+
+Guards:
+13. Per-hit riders cap per card.
+14. Single-hit weapons get per-stack payoffs.
+15. Cancels make mixing a choice; bridges unlock it.
+16. Each cross has terrain it loves and hates.
 
 ## Sources
 

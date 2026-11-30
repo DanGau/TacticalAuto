@@ -138,11 +138,12 @@ export function drawFog(s: Stage, battle: Battle, snap = false): void {
   for (const sprite of s.sprites.values()) (sprite.body.material as SpriteMaterial).color.setHex(tint(Math.round(sprite.tile.y) * GRID + Math.round(sprite.tile.x)))
 }
 
-/** Tints every tile of acid or fire, and rings each unit rooted or charged. */
+/** Tints every tile of acid, fire or a Turret, and rings each unit rooted or charged. */
 export function drawAcid(s: Stage, battle: Battle): void {
   const shapes = new Shapes()
   for (const pool of battle.acid) diamond(shapes, pool.x, pool.y, COLOR.acid, 0.45)
   for (const pool of battle.fire) diamond(shapes, pool.x, pool.y, COLOR.fire, 0.5)
+  for (const turret of battle.turrets) diamond(shapes, turret.x, turret.y, COLOR.turret, 0.35)
   for (const unit of battle.units.filter((u) => u.hp > 0 && u.revealed)) {
     if (unit.rooted > 0) ring(shapes, unit.x, unit.y, COLOR.rooted, 3, 0.9)
     if (unit.booming > 0) ring(shapes, unit.x, unit.y, COLOR.booming, 2, 0.9)

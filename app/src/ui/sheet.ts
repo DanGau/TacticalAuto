@@ -39,7 +39,7 @@ const kit = ({ gear }: Soldier) =>
 const heading = (hero: Soldier) => (hero.cls ? CLASSES[hero.cls].name : "");
 
 /** A hero's class card, the one its starter deck holds. */
-const signature = (hero: Soldier) => (hero.cls ? `<div class="key"><small class="label">Class card</small><b>${cardIcon(SIGNATURES[hero.cls])} ${cardName(SIGNATURES[hero.cls])}</b><span>${cardText(SIGNATURES[hero.cls])}</span></div>` : "");
+const signature = (hero: Soldier) => (hero.cls ? `<div class="key"><small class="label">Class rule</small><span>${CLASSES[hero.cls].rule}</span></div><div class="key"><small class="label">Class card</small><b>${cardIcon(SIGNATURES[hero.cls])} ${cardName(SIGNATURES[hero.cls])}</b><span>${cardText(SIGNATURES[hero.cls])}</span></div>` : "");
 
 /**
  * A hero in full, as a dialog: their battle figure on a turning pedestal before their class badge; then name, class

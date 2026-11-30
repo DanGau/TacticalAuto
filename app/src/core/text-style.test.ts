@@ -12,6 +12,7 @@ import { RELICS } from './relics'
 import { TWISTS } from './twists'
 import { cardText, CARD_IDS, CARDS } from './cards'
 import { WEAPONS } from './weapons'
+import { CLASSES } from './classes'
 import { ALIENS } from './aliens'
 import { ARENA_KINDS } from './arena-kinds'
 import { QUANTITIES, RESISTS, type Resist } from './quantities'
@@ -20,6 +21,7 @@ import { describe } from '../ui/html'
 /** What each effect text says, by where it comes from. */
 const effects: [string, string][] = [
   ...Object.values(RELICS).map((r): [string, string] => [r.name, r.text]),
+  ...Object.values(CLASSES).map((c): [string, string] => [c.name, c.rule]),
   ...Object.values(EFFECTS).map((e): [string, string] => [e.prefix, e.text]),
   ...Object.values(DOCTRINES).map((d): [string, string] => [d.name, d.text]),
   ...CARD_IDS.map((id): [string, string] => [CARDS[id].name, cardText(id)]),

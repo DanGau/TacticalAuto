@@ -6,6 +6,7 @@ import { FIRE_TURNS, fireproof, foeHas, has, nearest, onTile } from './fighters'
 import { distance, NEIGHBORS, onGrid } from './grid'
 import { TUNING } from './tuning'
 import { BOOM_DAMAGE, wound } from './wound'
+import { RIDER_CAP } from './classes'
 
 
 /** Adds burn stacks to `target`, to at most BURN_MAX, unless it cannot burn or is numb. Chill on it cancels them; see meet. */
@@ -98,9 +99,12 @@ export const strikerOf = (battle: Battle, target: Unit): Unit =>
 export function displaced(battle: Battle, target: Unit, events: GameEvent[]): void {
   if (target.hp <= 0 || target.side !== 'alien') return
   target.shifted = true
+  // Driven, it reels to face away from the hero that drove it.
+  const by = strikerOf(battle, target)
+  if (by !== target) target.facing = { x: Math.sign(target.x - by.x), y: Math.sign(target.y - by.y) }
   // A boss shrugs off the stagger, so a knockback build never pins one out of reach.
   if (!target.boss) target.rooted = Math.max(target.rooted, CHILL_TURNS)
-  const blow = strikerOf(battle, target).stats.damage
+  const blow = by.stats.damage
   if (target.chill > 0 && foeHas(battle, target, 'shatter')) {
     const shards = BRIDGE_FACTOR * blow * target.chill
     events.push(fx(target.id, 'shatter', -shards))
@@ -270,4 +274,18 @@ export function died(battle: Battle, target: Unit, events: GameEvent[]): void {
     markUnit(heir, target.mark)
     events.push(fx(heir.id, 'hex', 0))
   }
+}
+
+/**
+ * An on-hit rider of the hero's: `stacks` of burn, chill or mark on `target`, to at most RIDER_CAP with the card under way.
+ * Returns the stacks applied.
+ */
+export function ride(battle: Battle, target: Unit, quantity: 'burn' | 'chill' | 'mark', stacks: number, events: GameEvent[]): number {
+  const left = Math.min(stacks, RIDER_CAP - battle.riders[quantity])
+  if (left <= 0 || target.hp <= 0) return 0
+  battle.riders[quantity] += left
+  if (quantity === 'burn') kindle(battle, target, left, events)
+  else if (quantity === 'chill') chillUnit(battle, target, left, events)
+  else markUnit(target, left)
+  return left
 }

@@ -22,6 +22,7 @@ Run in `app/`.
 - `npm run -s sim -- --runs=500 --bot=random` — bots play runs in Node and print a report.
 - `npm run -s sim -- --runs=100 --bot=all --doctrine=blades` — the same, the hero holding a doctrine from the start.
 - `npm run -s sim -- --runs=100 --bot=all` — every bot strategy on the same seeds, ranked.
+- `npm run -s sim -- --runs=20 --cross` — the strategic bot on every weapon × class cell, same seeds: win rate ± se, winners' picks by pool, damage per hit vs per stack, arena kinds loved and hated, bridges offered and taken; flags [archetype checks](docs/archetypes.md#checklist) 9, 10 and 12.
 - `npm run -s sim -- --runs=100 --bot=strategic --diagnose` — battles by challenge and leg: wins, health lost and Energy left unspent, saying of what is off whether the game or the bot is at fault.
 - `npm run -s tsx -- src/sim/encounter.ts --runs=30 [--cards=a,b]` — the challenge lab: each challenge by leg and rung, the strategic bot playing the starter deck and each card added.
 - `npm run -s sim -- --runs=100 --deck` — the strategic bot keeping a lean deck, skipping every card, and taking every offer, on the same seeds: does skipping pay.

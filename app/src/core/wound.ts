@@ -8,6 +8,7 @@ import { emptyTally, type Tally } from './battle'
 import { engage, has, fireproof } from './fighters'
 import { armorCap, died, kindle } from './stacks'
 import { TUNING } from './tuning'
+import { BEACON_HEAL } from './classes'
 
 /** A soldier's tally for this battle, begun empty. */
 export function tallyOf(battle: Battle, soldier: number): Tally {
@@ -79,6 +80,7 @@ export function wound(battle: Battle, target: Unit, dealt: number, events: GameE
   died(battle, target, events)
   if (target.civilian && killer?.kind === 'harvester') battle.husks.push({ x: target.x, y: target.y })
   if (tally) tally.kills++
+  if (killer && has(killer, 'support')) mend(killer, BEACON_HEAL, 'support', events, false)
   if (target.kind === 'burster') {
     const caught = battle.units.filter((u) => distance(target, u) <= BLAST_RADIUS)
     events.push({ type: 'rocket', src: alienSrc(target), id: target.id, x: target.x, y: target.y, hits: caught.map((u) => ({ target: u.id, damage: BURST_DAMAGE })) })

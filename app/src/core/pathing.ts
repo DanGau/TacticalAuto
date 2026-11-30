@@ -305,6 +305,7 @@ export function walk(battle: Battle, unit: Unit, path: Tile[], events: GameEvent
   unit.x = end.x
   unit.y = end.y
   unit.moved = true
+  if (end.x !== start.x || end.y !== start.y) unit.facing = { x: Math.sign(end.x - start.x), y: Math.sign(end.y - start.y) }
   const leaps = path.filter((tile, i) => jumps(battle, path[i - 1] ?? start, tile)).length
   events.push({ type: 'move', src: { kind: 'basic', id: leaps ? 'jump' : 'move' }, id: unit.id, path, leaps: leaps || undefined })
 }

@@ -15,6 +15,11 @@ import type { ArenaKind } from '../core/arena-kinds'
 import { awaiting } from '../core/combat'
 import { plays } from '../bots/play'
 import { restForks, type RestFork } from './rest'
+import type { ClassId } from '../core/classes'
+import type { WeaponId } from '../core/weapons'
+import { CARDS, type CardId } from '../core/cards'
+import { bridging, poolOf, type Pool } from '../core/deck'
+import { WEAPONS } from '../core/weapons'
 
 /** A battle's toll: which of the run it was, the leg it was on, the hero's most health, its health at the start and end, whether it fell, whether it was won, and what it tested. */
 export interface Toll {
@@ -51,7 +56,15 @@ export interface Loadout {
   doctrines?: DoctrineId[]
   relics?: RelicId[]
   effect?: GearEffect
+  /** The cell played: every candidate of this class, wielding this weapon. */
+  hero?: { cls: ClassId; weapon: WeaponId }
 }
+
+/** Effects whose damage is paid per stack: Burn ticking, payoffs that spend stacks, and the bridges. */
+const STACKED = new Set(['incendiary', 'thermal', 'shatter', 'lockOn', 'fracture', 'accelerant', 'glassEdge', 'spotter'])
+
+/** Whether card `id` pays per stack: by Mark, Burn or Chill on the target. */
+const perStack = (id: CardId) => !!(CARDS[id].perMark || CARDS[id].perBurn || CARDS[id].perChill || CARDS[id].marked)
 
 export interface RunResult {
   seed: number
@@ -80,6 +93,14 @@ export interface RunResult {
   deck: number
   /** Safehouses rested at and medkits bought. */
   rests: { safehouses: number; medkits: number }
+  /** Each card added to the deck and the pool it came from. */
+  added: { id: CardId; pool: Pool }[]
+  /** Whether the cell's bridge was offered, and taken. */
+  bridge: { offered: boolean; taken: boolean }
+  /** Damage the hero dealt by card hits, by stacks, and by anything else: Turrets, Impacts, falls. */
+  damage: { hit: number; stack: number; other: number }
+  /** The hardest hit the hero landed, and the card that landed it. */
+  hardest: { damage: number; card: CardId | null; with: string[]; hero: string }
 }
 
 /** More player actions than any run takes: a run past it is stuck, and fails instead of hanging. */
@@ -90,13 +111,16 @@ const MAX_ACTIONS = 10000
  */
 function play(seed: number, next: (run: Run) => Action, loadout: Loadout = {}, rests = false): { run: Run; result: RunResult } {
   const run = createRun(seed)
+  if (loadout.hero) for (const c of run.candidates) Object.assign(c, { cls: loadout.hero.cls, gear: { ...c.gear!, weapon: loadout.hero.weapon, name: WEAPONS[loadout.hero.weapon].name } })
   run.doctrines.push(...(loadout.doctrines ?? []))
   run.relics = [...run.relics, ...(loadout.relics ?? [])]
   const arm = () => {
     if (loadout.effect && run.hero?.gear && !run.hero.gear.effect) run.hero.gear.effect = loadout.effect
   }
   arm()
-  const result: RunResult = { seed, won: false, keys: 0, endedOn: 'battle', battles: 0, draws: 0, durations: [], moments: { falls: 0, fallKills: 0 }, jumps: {}, tolls: [], restForks: [], actions: [], taken: Array<number>(KEYS + 1).fill(0), deck: 0, rests: { safehouses: 0, medkits: 0 } }
+  const result: RunResult = { seed, won: false, keys: 0, endedOn: 'battle', battles: 0, draws: 0, durations: [], moments: { falls: 0, fallKills: 0 }, jumps: {}, tolls: [], restForks: [], actions: [], taken: Array<number>(KEYS + 1).fill(0), deck: 0, rests: { safehouses: 0, medkits: 0 }, added: [], bridge: { offered: false, taken: false }, damage: { hit: 0, stack: 0, other: 0 }, hardest: { damage: 0, card: null, with: [], hero: '' } }
+  /** The card the hero last played, whose hits the events that follow are. */
+  let playing: CardId | null = null
   let clock = { next: 0, done: 0 }
   let leaps = 0
   /** This battle's hardest hero hit, its boss, and the round the boss was first wounded. */
@@ -119,6 +143,13 @@ function play(seed: number, next: (run: Run) => Action, loadout: Loadout = {}, r
         if (event.type === 'fall') result.moments.falls++
         if (event.type === 'fall' && !!event.fatal) result.moments.fallKills++
         if (event.type === 'move') leaps += event.leaps ?? 0
+        const alien = (id: number) => battle!.units.find((u) => u.id === id)?.side === 'alien'
+        if (event.type === 'shot' && event.damage > 0 && !alien(event.id)) {
+          result.damage[(playing && perStack(playing)) || event.with.some((e) => STACKED.has(e)) ? 'stack' : 'hit'] += event.damage
+          if (event.damage > result.hardest.damage) result.hardest = { damage: event.damage, card: playing, with: event.with, hero: `${run.hero.gear?.weapon} ${run.hero.cls}` }
+        }
+        if (event.type === 'hurt' && event.cause === 'impact' && alien(event.id)) result.damage.hit += event.amount
+        if (event.type === 'effect' && event.amount < 0 && alien(event.id)) result.damage[STACKED.has(event.effect) ? 'stack' : 'other'] -= event.amount
         if (event.type === 'shot' && event.damage > 0 && battle!.units.find((u) => u.id === event.id)?.side === 'human') {
           hits.max = Math.max(hits.max, event.damage)
           if (event.target === hits.boss && hits.from < 0) hits.from = battle!.round
@@ -140,6 +171,14 @@ function play(seed: number, next: (run: Run) => Action, loadout: Loadout = {}, r
     }
     if (result.actions.length >= MAX_ACTIONS) throw new Error(`seed ${seed}: no end after ${MAX_ACTIONS} actions, in phase ${run.phase}`)
     const action = next(run)
+    if (action.type === 'play') playing = battle!.pile.hand[action.index].id
+    const offered = run.phase === 'reward' ? run.cardOffers : run.phase === 'shop' ? run.shop!.cards.map((c) => c.id) : []
+    if (offered.some((id) => bridging(run, id))) result.bridge.offered = true
+    const adding = action.type === 'card' && action.index !== null ? run.cardOffers[action.index] : action.type === 'buyCard' ? run.shop!.cards[action.index].id : null
+    if (adding) {
+      result.added.push({ id: adding, pool: poolOf(run, adding) })
+      if (bridging(run, adding)) result.bridge.taken = true
+    }
     if (action.type === 'endTurn') {
       dealt.turns++
       if (plays(battle!).length > 0) dealt.wasted += battle!.energy

@@ -40,6 +40,7 @@ export const COLOR = {
   temp: 0x9fd8ff,
   acid: 0xa6e22e,
   fire: 0xff6a1f,
+  turret: 0x4fc3f7,
   spike: 0xc9d1dc,
   /** Ring under a rooted unit, and under one charged by a booming hit. */
   rooted: 0x8fd14f,

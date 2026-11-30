@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { amount, CARD_IDS, CARDS, SIGNATURES, STARTERS, STRIKES } from './cards'
+import { amount, CARD_IDS, CARDS, SIGNATURES, STARTERS, STRIKES, type CardId } from './cards'
 import { CLASSES, type ClassId } from './classes'
 import { drawCards, offerable, starterDeck } from './deck'
 import { begun } from './roads'
@@ -37,10 +37,51 @@ test('offers draw from the weapon\'s pool, the class\'s pool and cards of neithe
       expect(pool.filter((id) => CARDS[id].weapons?.includes(weapon)).length, weapon).toBeGreaterThanOrEqual(4)
       for (const id of pool) {
         const k = CARDS[id]
-        expect(!k.cls && !k.weapons || k.cls === cls || k.weapons?.includes(weapon), id).toBe(true)
+        expect((!k.classes && !k.weapons) || k.classes?.includes(cls) || k.weapons?.includes(weapon), id).toBe(true)
       }
       for (const id of Array.from({ length: 30 }, () => drawCards(run, 3, false)).flat()) expect(pool).toContain(id)
     }
+})
+
+test('every weapon and class cell has a starter deck and a pool holding cards of both', () => {
+  for (const weapon of WEAPON_IDS)
+    for (const cls of Object.keys(CLASSES) as ClassId[]) {
+      expect(starterDeck(cls, weapon).length).toBe(10)
+      const run = begun(3)
+      run.hero.cls = cls
+      run.hero.gear!.weapon = weapon
+      const pool = CARD_IDS.filter((id) => offerable(run, id))
+      expect(pool.filter((id) => CARDS[id].classes?.includes(cls)).length, `${weapon} ${cls}`).toBeGreaterThanOrEqual(4)
+    }
+})
+
+test('every card but the starters is offered to some cell', () => {
+  const run = begun(3)
+  const reached = new Set(WEAPON_IDS.flatMap((weapon) => (Object.keys(CLASSES) as ClassId[]).flatMap((cls) => {
+    run.hero.cls = cls
+    run.hero.gear!.weapon = weapon
+    return CARD_IDS.filter((id) => offerable(run, id))
+  })))
+  expect(CARD_IDS.filter((id) => CARDS[id].rarity !== 'basic' && !reached.has(id))).toEqual([])
+})
+
+test('a bridge is a class card, common or rare, for weapons whose pools lack it', () => {
+  for (const id of CARD_IDS.filter((id) => CARDS[id].bridges)) {
+    const k = CARDS[id]
+    expect(k.classes, id).toBeDefined()
+    expect(['common', 'rare'], id).toContain(k.rarity)
+    for (const weapon of k.bridges!) expect(k.weapons?.includes(weapon) ?? false, `${id} ${weapon}`).toBe(false)
+  }
+})
+
+test("a class card deals at most a weapon common's damage: its worth is the rider", () => {
+  const most = (ids: CardId[]) => Math.max(...ids.map((id) => amount(id, 1, 'damage') * Math.max(1, amount(id, 1, 'hits'))))
+  const commons = CARD_IDS.filter((id) => CARDS[id].weapons && CARDS[id].rarity === 'common')
+  expect(most(CARD_IDS.filter((id) => CARDS[id].classes && CARDS[id].rarity !== 'basic'))).toBeLessThanOrEqual(most(commons))
+})
+
+test('draw stays rare: Tactical Reload and Adrenaline', () => {
+  expect(CARD_IDS.filter((id) => CARDS[id].draw)).toEqual(['reload', 'adrenaline'])
 })
 
 test('every weapon has a starter deck', () => {

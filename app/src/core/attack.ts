@@ -5,7 +5,8 @@ import { type Battle, type Unit, CLOAK_DAMAGE, GUARD_MAX, CRIT_BONUS, CHILL_TURN
 import { freeTilesNear, blocked, crumble, wreck, onGrid, NEIGHBORS, distance } from './grid'
 import type { GameEvent, ShotEvent } from './combat-event'
 import { onTile, has, spend, shootable, nearest, enemiesOf, fireproof, BOUNTY_DAMAGE } from './fighters'
-import { armorCap, carryOverkill, displaced, WEAKEN_TURNS, chillUnit, empower, highCrit, kindle, markUnit, scaledDamage, spendStacks, stackDamage, struck } from './stacks'
+import { armorCap, carryOverkill, displaced, WEAKEN_TURNS, empower, highCrit, kindle, markUnit, ride, scaledDamage, spendStacks, stackDamage, struck } from './stacks'
+import { DEADEYE_MARK, PHANTOM_FACTOR, PYRO_BURN, VANGUARD_DAMAGE } from './classes'
 import { land, mend, wound } from './wound'
 import { shoveOff, knockback, knocksInto, pushesOff } from './knockback'
 import { SLAM_DAMAGE } from './wound'
@@ -21,6 +22,12 @@ import { FUEL_DAMAGE } from './twists'
 export interface Blow {
   range: number
   nth: number
+}
+
+/** Whether `unit` stands behind `target`: on the side it faces away from. */
+export function behind(unit: Tile, target: Unit): boolean {
+  const f = target.facing
+  return !!f && Math.sign(unit.x - target.x) * f.x + Math.sign(unit.y - target.y) * f.y < 0
 }
 
 /** Whether an alien closes to fight up close, so rooting it pays most. */
@@ -114,6 +121,8 @@ export function shoot(battle: Battle, unit: Unit, granted?: Effect, only?: Unit,
     when(enemy.rooted > 0, 'net', 2) +
     when(enemy.shifted, 'stagger', STAGGER_DAMAGE) +
     when(enemy.boss, 'bounty', BOUNTY_DAMAGE) +
+    when(unit.stepped, 'assault', VANGUARD_DAMAGE) +
+    when(enemy.mark > 0 && (unseen || behind(unit, enemy)), 'phantom', (PHANTOM_FACTOR - 1) * base) +
     stackDamage(unit, used) +
     spendStacks(battle, unit, enemy, used, events) +
     fury(battle, unit, enemy)
@@ -164,10 +173,13 @@ export function shoot(battle: Battle, unit: Unit, granted?: Effect, only?: Unit,
     }
   }
   if (enemy.hp <= 0 && when(true, 'chain', 1)) battle.energy++
-  if (enemy.hp > 0 && (when(true, 'tracer', 1) || when(crit, 'exploit', 1))) markUnit(enemy, 1)
+  if (enemy.hp > 0 && damage > 0 && !battle.opened && unit.side === 'human' && when(true, 'sniper', 1)) markUnit(enemy, DEADEYE_MARK)
+  if (unit.side === 'human' && damage > 0) battle.opened = true
+  if (enemy.hp > 0 && damage > 0 && when(true, 'pyro', 1)) ride(battle, enemy, 'burn', PYRO_BURN, events)
+  if (enemy.hp > 0 && (when(true, 'tracer', 1) || when(crit, 'exploit', 1))) ride(battle, enemy, 'mark', 1, events)
   if (enemy.hp > 0 && enemy.numb === 0 && !enemy.resists.includes('chill') && (when(damage > 0, 'frostbite', 1) || when(crit, 'freeze', 1))) {
     events.push(fx(enemy.id, has(unit, 'frostbite') ? 'frostbite' : 'freeze', 0))
-    chillUnit(battle, enemy, 1, events)
+    ride(battle, enemy, 'chill', 1, events)
     if (when(true, 'glacial', 1)) enemy.rooted = CHILL_TURNS
   }
   // A thunder that would hit nothing leaves the alien where the hero can finish it.
@@ -194,7 +206,7 @@ export function shoot(battle: Battle, unit: Unit, granted?: Effect, only?: Unit,
   if (enemy.hp > 0 && damage > 0 && when(true, 'sapping', 1)) enemy.suppressed = Math.max(enemy.suppressed, WEAKEN_TURNS)
   if (damage > 0 && unit.armor < armorCap(unit, unit.stats.armor + GUARD_MAX) && when(true, 'braced', 1)) unit.armor++
   if (enemy.hp > 0 && enemy.numb === 0 && !fireproof(battle, enemy) && ((damage > 0 && has(unit, 'incendiary')) || when(crit, 'ignite', 1))) {
-    kindle(battle, enemy, has(unit, 'incendiary') && !first ? 1 : BURN_STACKS, events)
+    ride(battle, enemy, 'burn', has(unit, 'incendiary') && !first ? 1 : BURN_STACKS, events)
     events.push(fx(enemy.id, has(unit, 'incendiary') ? 'incendiary' : 'ignite', 0))
   }
   if (damage > 0 && has(unit, 'vampiric')) mend(unit, 1, 'vampiric', events)

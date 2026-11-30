@@ -85,8 +85,8 @@ export function offerCandidates(run: Run): void {
   }
 }
 
-/** Everything the run has that makes or reads: its cards, the hero's gear and its relics. */
-const flows = (run: Run): Flow[] => [...run.deck.map((c) => CARDS[c.id]), ...(run.hero.gear?.effect ? [EFFECTS[run.hero.gear.effect]] : []), ...run.relics.map((id) => RELICS[id])]
+/** Everything the run has that makes or reads: its hero's class, its cards, the hero's gear and its relics. */
+const flows = (run: Run): Flow[] => [...(run.hero.cls ? [CLASSES[run.hero.cls]] : []), ...run.deck.map((c) => CARDS[c.id]), ...(run.hero.gear?.effect ? [EFFECTS[run.hero.gear.effect]] : []), ...run.relics.map((id) => RELICS[id])]
 
 /** The quantities the run makes. */
 export const makes = (run: Run): Quantity[] => [...new Set(flows(run).flatMap((f) => f.makes ?? []))]

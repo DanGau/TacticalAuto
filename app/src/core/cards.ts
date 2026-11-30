@@ -1,7 +1,7 @@
 // Cards: every action the hero takes in battle. What each costs and does, and its text, at each level.
 import type { Effect } from './battle'
 import type { Rarity } from './base'
-import type { ClassId } from './classes'
+import { POWERHOUSE_ARMOR, type ClassId } from './classes'
 import { EFFECTS } from './gear'
 import { RELICS, type RelicId } from './relics'
 import type { Cancel, Flow } from './quantities'
@@ -25,14 +25,34 @@ interface Kind extends Flow {
   name: string
   type: CardType
   rarity: CardRarity
-  /** The class whose pool it is in. */
-  cls?: ClassId
+  /** The classes whose pools it is in. */
+  classes?: readonly ClassId[]
+  /** The weapons for which it is its class's bridge: the axis the class needs that the weapon lacks. Offered as in both pools. */
+  bridges?: readonly WeaponId[]
   /** The weapons whose pools it is in; with neither, any hero's. */
   weapons?: readonly WeaponId[]
   cost: Up
   /** Damage each hit, and its hits. */
   damage?: Up
   hits?: Up
+  /** Damage that is the hero's Block or Armor as the hit lands, `times` over, in place of the card's own. */
+  from?: 'block' | 'armor'
+  times?: number
+  /** Damage the hit does more per stack of Mark on the target, per Burn it Consumes, per Chill on it once the card's own Chill lands. */
+  perMark?: Up
+  perBurn?: Up
+  perChill?: Up
+  /** Range the hero's next attack has more. */
+  reach?: Up
+  /** It places a Turret on each tile it hits; or Turrets under this many aliens nearest the hero. */
+  turret?: true
+  turrets?: Up
+  /** It sets each tile it hits on fire. */
+  fire?: true
+  /** It raises an ice wall on the tile behind the target. */
+  iceWall?: true
+  /** Tiles of a line from the target, away from the hero, whose aliens take the damage too. */
+  line?: number
   /** Damage the first hit does more on a target with Mark. */
   marked?: Up
   /** Damage the hero's next attack does more on its first hit. */
@@ -82,23 +102,23 @@ const cards = {
   spray: strike('Spray', 1, undefined, { hits: [4, 6], makes: ['shots'] }),
   suppress: strike('Suppressing Fire', [1, 2], undefined, { hits: 3, makes: ['shots'] }),
   twinShot: strike('Twin Shot', [2, 3], undefined, { hits: 2, makes: ['shots'] }),
-  hammerBlow: strike('Hammer Blow', [5, 7], undefined, { area: 1 }),
-  slash: strike('Slash', [6, 9]),
-  shieldBash: strike('Shield Bash', [4, 5], undefined, { block: [3, 4], makes: ['armor'] }),
-  jab: strike('Jab', [2, 3], undefined, { hits: 2, knock: 1, makes: ['shots', 'moved'] }),
-  defend: { name: 'Defend', type: 'skill', rarity: 'basic', cost: 1, block: [4, 7] },
+  hammerBlow: strike('Hammer Blow', [6, 8], undefined, { area: 1 }),
+  slash: strike('Slash', [7, 10]),
+  shieldBash: strike('Shield Bash', 0, undefined, { block: [3, 4], from: 'block' }),
+  jab: strike('Jab', [3, 4], undefined, { hits: 2, knock: 1, makes: ['shots', 'moved'] }),
+  defend: { name: 'Defend', type: 'skill', rarity: 'basic', cost: 1, block: [5, 8] },
   advance: { name: 'Advance', type: 'skill', rarity: 'basic', cost: 0, move: [3, 4] },
   fallBack: { name: 'Fall Back', type: 'skill', rarity: 'basic', cost: 0, retreat: [3, 4] },
   steadyAim: { name: 'Steady Aim', type: 'skill', rarity: 'basic', cost: 1, aim: [5, 8], retain: true },
   // Each class's signature card, 1 in its starter deck.
-  heroicLeap: { name: 'Heroic Leap', type: 'attack', rarity: 'basic', cls: 'assault', cost: 2, move: [4, 5], damage: [5, 7], range: 1, area: 1, makes: ['moved'] },
-  meteor: { name: 'Meteor Strike', type: 'attack', rarity: 'basic', cls: 'heavy', cost: 2, damage: [6, 9], range: 6, area: 1 },
-  headshot: { name: 'Headshot', type: 'attack', rarity: 'basic', cls: 'sniper', cost: 2, damage: [10, 14], range: 10, mark: 1, makes: ['mark'] },
-  healingLight: { name: 'Healing Light', type: 'skill', rarity: 'basic', cls: 'support', cost: 1, heal: [3, 5], block: 3, exhaust: true },
-  droneStrike: { name: 'Drone Strike', type: 'attack', rarity: 'basic', cls: 'engineer', cost: 1, damage: [2, 3], hits: 3, range: 8, makes: ['shots'] },
-  fireball: { name: 'Fireball', type: 'attack', rarity: 'basic', cls: 'pyro', cost: 2, damage: [4, 6], range: 6, area: 1, burn: 2, makes: ['burn'] },
-  frostRay: { name: 'Frost Ray', type: 'attack', rarity: 'basic', cls: 'cryo', cost: 1, damage: [4, 6], range: 5, chill: 2, makes: ['chill'] },
-  cloak: { name: 'Cloak', type: 'skill', rarity: 'basic', cls: 'phantom', cost: [1, 0], cloak: true, retain: true },
+  heroicLeap: { name: 'Heroic Leap', type: 'attack', rarity: 'basic', classes: ['assault'], cost: 2, move: [4, 5], damage: [5, 7], range: 1, area: 1, makes: ['moved'] },
+  meteor: { name: 'Meteor Strike', type: 'attack', rarity: 'basic', classes: ['heavy'], cost: 2, damage: [6, 9], range: 6, area: 1 },
+  headshot: { name: 'Headshot', type: 'attack', rarity: 'basic', classes: ['sniper'], cost: 2, damage: [10, 14], range: 10, mark: 1, makes: ['mark'] },
+  healingLight: { name: 'Healing Light', type: 'skill', rarity: 'basic', classes: ['support'], cost: 1, heal: [3, 5], block: 3, exhaust: true },
+  droneStrike: { name: 'Drone Strike', type: 'attack', rarity: 'basic', classes: ['engineer'], cost: 1, damage: [2, 3], hits: 3, range: 8, makes: ['shots'] },
+  fireball: { name: 'Fireball', type: 'attack', rarity: 'basic', classes: ['pyro'], cost: 2, damage: [4, 6], range: 6, area: 1, burn: 2, makes: ['burn'] },
+  frostRay: { name: 'Frost Ray', type: 'attack', rarity: 'basic', classes: ['cryo'], cost: 1, damage: [4, 6], range: 5, chill: 2, makes: ['chill'] },
+  cloak: { name: 'Cloak', type: 'skill', rarity: 'basic', classes: ['phantom'], cost: [1, 0], cloak: true, retain: true },
   // Attacks any hero may find.
   pointBlank: { name: 'Point Blank', weapons: ['shotgun', 'smg', 'pistols', 'fists'], type: 'attack', rarity: 'common', cost: 0, damage: [4, 6], range: 1 },
   rush: { name: 'Rush', weapons: ['shotgun', 'hammer', 'sword', 'fists'], type: 'attack', rarity: 'common', cost: 1, move: 3, damage: [5, 7], range: 1, makes: ['moved'] },
@@ -120,9 +140,13 @@ const cards = {
   flank: { name: 'Flank', weapons: ['rifle', 'shotgun', 'smg', 'pistols'], type: 'attack', rarity: 'common', cost: 1, move: 3, damage: [4, 6], makes: ['moved'] },
   slug: { name: 'Slug Round', weapons: ['shotgun'], type: 'attack', rarity: 'common', cost: 1, damage: [7, 9], knock: 2, makes: ['moved', 'impact'] },
   fanHammer: { name: 'Fan the Hammer', weapons: ['pistols', 'smg'], type: 'attack', rarity: 'rare', cost: 2, damage: 2, hits: [5, 7], makes: ['shots'] },
-  killShot: { name: 'Kill Shot', weapons: ['sniper'], type: 'attack', rarity: 'rare', cost: 3, damage: [20, 26], marked: [8, 10], makes: ['overkill'] },
+  killShot: { name: 'Kill Shot', weapons: ['sniper'], type: 'attack', rarity: 'rare', cost: 3, damage: [16, 20], marked: [6, 8], makes: ['overkill'] },
   whirlwind: { name: 'Whirlwind', weapons: ['sword'], type: 'attack', rarity: 'common', cost: 1, damage: [4, 6], range: 1, area: 1 },
   riposte: { name: 'Riposte', weapons: ['sword', 'shield'], type: 'attack', rarity: 'rare', cost: 1, damage: [5, 7], range: 1, block: [5, 7] },
+  scattershot: { name: 'Scattershot', weapons: ['shotgun'], type: 'attack', rarity: 'common', cost: 1, damage: [2, 3], hits: 3, range: 2, area: 1, makes: ['shots'] },
+  sweep: { name: 'Sweep', weapons: ['lmg'], type: 'attack', rarity: 'common', cost: 2, damage: [2, 3], hits: 4, line: 3, makes: ['shots'] },
+  flurry: { name: 'Flurry', weapons: ['sword'], type: 'attack', rarity: 'common', cost: 2, damage: [3, 4], hits: 4, range: 1, makes: ['shots'] },
+  combo: { name: 'Combo', weapons: ['fists'], type: 'attack', rarity: 'common', cost: 1, damage: [2, 3], hits: 3, range: 1, knock: 1, makes: ['shots', 'moved', 'impact'] },
   // Weapon skills.
   reposition: { name: 'Reposition', weapons: ['sniper', 'lmg'], type: 'skill', rarity: 'common', cost: 0, retreat: 2, aim: [3, 5] },
   bipod: { name: 'Bipod', weapons: ['lmg', 'sniper'], type: 'skill', rarity: 'common', cost: 1, aim: [7, 10] },
@@ -132,11 +156,11 @@ const cards = {
   shieldWall: { name: 'Shield Wall', weapons: ['hammer', 'sword', 'shield'], type: 'skill', rarity: 'common', cost: 2, block: [12, 16] },
   reload: { name: 'Tactical Reload', type: 'skill', rarity: 'common', cost: [1, 0], draw: 2 },
   lure: { name: 'Lure', type: 'skill', rarity: 'common', cost: 0, range: 6, pull: [2, 3], makes: ['moved'] },
-  plating: { name: 'Plating', type: 'skill', rarity: 'common', cost: 1, armor: [3, 5], makes: ['armor'] },
-  jumpJets: { name: 'Jump Jets', type: 'skill', rarity: 'common', cost: 1, move: [5, 7], block: 3 },
+  plating: { name: 'Plating', classes: ['heavy'], type: 'skill', rarity: 'common', cost: 1, armor: [3, 5], makes: ['armor'] },
+  jumpJets: { name: 'Jump Jets', classes: ['assault'], type: 'skill', rarity: 'common', cost: 1, move: [5, 7], block: 3 },
   adrenaline: { name: 'Adrenaline', type: 'skill', rarity: 'rare', cost: 0, energy: [1, 2], draw: 2, exhaust: true },
   flashbang: { name: 'Flashbang', type: 'skill', rarity: 'rare', cost: 1, range: 5, area: 1, stun: true, exhaust: [true, false] },
-  medkit: { name: 'Field Medic', type: 'skill', rarity: 'rare', cost: 1, heal: [4, 6], exhaust: true },
+  medkit: { name: 'Field Medic', classes: ['support'], type: 'skill', rarity: 'rare', cost: 1, heal: [4, 6], exhaust: true },
   // Powers any hero may find: each lends a gear or relic effect, so most make or read a combo quantity.
   hotLoads: { name: 'Hot Loads', type: 'power', rarity: 'common', cost: 1, might: [1, 2] },
   incendiary: { name: 'Incendiary Rounds', type: 'power', rarity: 'common', cost: [1, 0], ...gear('incendiary') },
@@ -155,30 +179,43 @@ const cards = {
   overkill: { name: 'Overkill Relay', type: 'power', rarity: 'rare', cost: [1, 0], ...relic('overkill') },
   impetus: { name: 'Impact Driver', type: 'power', rarity: 'rare', cost: [1, 0], ...relic('impetus') },
   brittle: { name: 'Brittle Rounds', type: 'power', rarity: 'rare', cost: [1, 0], ...relic('brittle') },
-  glacial: { name: 'Frost Snare', type: 'power', rarity: 'rare', cost: [1, 0], ...relic('glacial') },
-  spores: { name: 'Spore Rounds', type: 'power', rarity: 'rare', cost: [1, 0], ...relic('wildfire') },
+  glacial: { name: 'Frost Snare', classes: ['cryo'], type: 'power', rarity: 'rare', cost: [1, 0], ...relic('glacial') },
+  spores: { name: 'Spore Rounds', classes: ['pyro'], type: 'power', rarity: 'rare', cost: [1, 0], ...relic('wildfire') },
   ricochet: { name: 'Ricochet Rounds', type: 'power', rarity: 'epic', cost: [2, 1], ...gear('ricochet') },
   volatile: { name: 'Volatile Rounds', type: 'power', rarity: 'epic', cost: [2, 1], ...gear('volatile') },
-  thermal: { name: 'Thermal Shock Rounds', type: 'power', rarity: 'epic', cost: [2, 1], ...relic('thermal') },
-  shatter: { name: 'Shatter Charge', type: 'power', rarity: 'epic', cost: [2, 1], ...relic('shatter') },
-  lockOn: { name: 'Lock-On Beacon', type: 'power', rarity: 'epic', cost: [2, 1], ...relic('lockOn') },
+  thermal: { name: 'Thermal Shock Rounds', type: 'power', rarity: 'rare', cost: [2, 1], ...relic('thermal') },
+  shatter: { name: 'Shatter Charge', classes: ['cryo'], bridges: ['hammer'], type: 'power', rarity: 'rare', cost: [2, 1], ...relic('shatter') },
+  lockOn: { name: 'Lock-On Beacon', classes: ['phantom', 'sniper'], bridges: ['hammer', 'shield'], type: 'power', rarity: 'rare', cost: [2, 1], ...relic('lockOn') },
   // Each class's own cards.
-  charge: { name: 'Charge', type: 'attack', rarity: 'common', cls: 'assault', cost: 1, move: 4, damage: [6, 8], range: 1, knock: 1, makes: ['moved', 'impact'] },
-  rally: { name: 'Rally', type: 'skill', rarity: 'rare', cls: 'assault', cost: 1, block: [9, 12] },
-  groundSlam: { name: 'Ground Slam', type: 'attack', rarity: 'common', cls: 'heavy', cost: 2, damage: [5, 7], range: 1, area: 2, knock: 1, makes: ['moved', 'impact'] },
-  ironHide: { name: 'Iron Hide', type: 'power', rarity: 'rare', cls: 'heavy', cost: [2, 1], ...relic('shell') },
-  huntersMark: { name: "Hunter's Mark", type: 'attack', rarity: 'common', cls: 'sniper', cost: 0, damage: [1, 2], range: 10, mark: [2, 3], makes: ['mark'] },
-  spotter: { name: 'Spotter Drone', type: 'power', rarity: 'rare', cls: 'sniper', cost: [1, 0], ...relic('spotter') },
-  holyShield: { name: 'Holy Shield', type: 'skill', rarity: 'common', cls: 'support', cost: 1, block: [7, 10], armor: 1, makes: ['armor'] },
-  blindingLight: { name: 'Blinding Light', type: 'skill', rarity: 'rare', cls: 'support', cost: 1, range: 4, area: 1, stun: true, exhaust: true },
-  shockCoil: { name: 'Shock Coil', type: 'attack', rarity: 'common', cls: 'engineer', cost: 1, damage: [3, 4], range: 4, area: 1 },
-  overclock: { name: 'Overclock', type: 'skill', rarity: 'rare', cls: 'engineer', cost: 0, energy: 2, exhaust: [true, false] },
-  flameJet: { name: 'Flame Jet', type: 'attack', rarity: 'common', cls: 'pyro', cost: 1, damage: 2, hits: [2, 3], range: 3, burn: 1, makes: ['burn', 'shots'] },
-  napalm: { name: 'Napalm Sprayer', type: 'power', rarity: 'rare', cls: 'pyro', cost: [1, 0], ...gear('bellows') },
-  flashFreeze: { name: 'Flash Freeze', type: 'attack', rarity: 'common', cls: 'cryo', cost: 1, damage: [2, 3], range: 4, area: 1, chill: 2, makes: ['chill'] },
-  conductor: { name: 'Cryo Coil', type: 'power', rarity: 'rare', cls: 'cryo', cost: [1, 0], ...relic('conductor') },
-  backstab: { name: 'Backstab', type: 'attack', rarity: 'common', cls: 'phantom', cost: 1, damage: [8, 11], range: 1 },
-  shadowStep: { name: 'Shadow Step', type: 'skill', rarity: 'rare', cls: 'phantom', cost: 0, move: [4, 6], retain: true },
+  charge: { name: 'Charge', type: 'attack', rarity: 'common', classes: ['assault'], cost: 1, move: 4, damage: [6, 8], range: 1, knock: 1, makes: ['moved', 'impact'] },
+  rally: { name: 'Rally', type: 'skill', rarity: 'rare', classes: ['assault'], cost: 1, block: [9, 12] },
+  groundSlam: { name: 'Ground Slam', type: 'attack', rarity: 'common', classes: ['heavy'], cost: 2, damage: [5, 7], range: 1, area: 2, knock: 1, makes: ['moved', 'impact'] },
+  ironHide: { name: 'Iron Hide', type: 'power', rarity: 'rare', classes: ['heavy'], cost: [2, 1], ...relic('shell') },
+  huntersMark: { name: "Hunter's Mark", type: 'attack', rarity: 'common', classes: ['sniper'], cost: 0, damage: [1, 2], range: 10, mark: [2, 3], makes: ['mark'] },
+  spotter: { name: 'Spotter Drone', type: 'power', rarity: 'rare', classes: ['sniper'], cost: [1, 0], ...relic('spotter') },
+  holyShield: { name: 'Holy Shield', type: 'skill', rarity: 'common', classes: ['support'], cost: 1, block: [7, 10], armor: 1, makes: ['armor'] },
+  blindingLight: { name: 'Blinding Light', type: 'skill', rarity: 'rare', classes: ['support'], cost: 1, range: 4, area: 1, stun: true, exhaust: true },
+  shockCoil: { name: 'Shock Coil', type: 'attack', rarity: 'common', classes: ['engineer'], cost: 1, damage: [3, 4], range: 4, area: 1 },
+  overclock: { name: 'Overclock', type: 'skill', rarity: 'rare', classes: ['engineer'], cost: 0, energy: 2, exhaust: [true, false] },
+  flameJet: { name: 'Flame Jet', type: 'attack', rarity: 'common', classes: ['pyro'], cost: 1, damage: 2, hits: [2, 3], range: 3, burn: 1, makes: ['burn', 'shots'] },
+  napalm: { name: 'Napalm Sprayer', type: 'power', rarity: 'rare', classes: ['pyro'], cost: [1, 0], ...gear('bellows') },
+  flashFreeze: { name: 'Flash Freeze', type: 'attack', rarity: 'common', classes: ['cryo'], cost: 1, damage: [2, 3], range: 4, area: 1, chill: 2, makes: ['chill'] },
+  conductor: { name: 'Cryo Coil', type: 'power', rarity: 'rare', classes: ['cryo'], cost: [1, 0], ...relic('conductor') },
+  backstab: { name: 'Backstab', type: 'attack', rarity: 'common', classes: ['phantom'], cost: 1, damage: [8, 11], range: 1 },
+  momentum: { name: 'Momentum', type: 'skill', rarity: 'common', classes: ['assault'], bridges: ['sniper'], cost: 0, move: [2, 3], block: [4, 6] },
+  bulwarkSlam: { name: 'Bulwark Slam', type: 'attack', rarity: 'common', classes: ['heavy'], cost: 1, from: 'armor', reads: ['armor'] },
+  brace: { name: 'Brace', type: 'skill', rarity: 'common', classes: ['heavy'], bridges: ['sniper', 'smg', 'pistols'], cost: 1, block: [8, 11], aim: 4 },
+  executionersCut: { name: "Executioner's Cut", type: 'attack', rarity: 'common', classes: ['sniper'], bridges: ['hammer', 'sword', 'fists'], cost: 1, damage: [5, 7], range: 1, perMark: [3, 4], reads: ['mark'] },
+  rangeFinder: { name: 'Range Finder', type: 'skill', rarity: 'common', classes: ['sniper'], bridges: ['smg', 'shield'], cost: 0, reach: [3, 5] },
+  rebuke: { name: 'Rebuke', type: 'attack', rarity: 'common', classes: ['support'], cost: 1, range: 1, from: 'block' },
+  designator: { name: 'Designator', type: 'skill', rarity: 'common', classes: ['engineer'], bridges: ['sniper', 'smg', 'pistols'], cost: 1, range: 8, area: 1, turret: true },
+  turretDrop: { name: 'Turret Drop', type: 'skill', rarity: 'common', classes: ['engineer'], bridges: ['fists'], cost: 1, turrets: [2, 3] },
+  ignite: { name: 'Ignite', type: 'attack', rarity: 'common', classes: ['pyro'], bridges: ['sniper', 'shield'], cost: 1, damage: 2, range: 6, perBurn: [3, 4], reads: ['burn'] },
+  firebreak: { name: 'Firebreak', type: 'skill', rarity: 'common', classes: ['pyro'], cost: 1, range: 5, area: 1, fire: true, makes: ['burn'] },
+  coldSnap: { name: 'Cold Snap', type: 'attack', rarity: 'rare', classes: ['cryo'], bridges: ['smg', 'sword'], cost: 1, range: 5, chill: 3, perChill: [2, 3], makes: ['chill'] },
+  iceWall: { name: 'Ice Wall', type: 'skill', rarity: 'common', classes: ['cryo'], cost: 1, range: 5, chill: 2, iceWall: true, makes: ['chill'] },
+  markPrey: { name: 'Mark the Prey', type: 'skill', rarity: 'common', classes: ['phantom'], cost: 0, range: 6, mark: [2, 3], makes: ['mark'] },
+  shadowStep: { name: 'Shadow Step', type: 'skill', rarity: 'rare', classes: ['phantom'], bridges: ['lmg'], cost: 0, move: [4, 6], retain: true },
 } satisfies Record<string, Kind | (Omit<Kind, 'lends' | 'text' | 'makes' | 'reads'> & { relic: RelicId })>
 
 // Relics import combat, which imports this module, so a relic is read only once everything has loaded.
@@ -204,7 +241,7 @@ export const STRIKES: Record<WeaponId, CardId> = { rifle: 'burst', sniper: 'aime
 /** Each weapon's starter deck, but the class's signature card: its Strikes, then guns move and melee weapons Block. */
 export const STARTERS: Record<WeaponId, Partial<Record<CardId, number>>> = {
   rifle: { burst: 5, fallBack: 2, advance: 2 },
-  sniper: { aimedShot: 3, steadyAim: 2, fallBack: 3, advance: 1 },
+  sniper: { aimedShot: 4, steadyAim: 2, fallBack: 2, advance: 1 },
   shotgun: { buckshot: 5, advance: 3, fallBack: 1 },
   smg: { spray: 5, advance: 2, fallBack: 2 },
   lmg: { suppress: 5, fallBack: 2, steadyAim: 1, advance: 1 },
@@ -232,7 +269,13 @@ export const exhausts = (card: Card) => amount(card.id, card.level, 'exhaust') >
 /** Whether the card is aimed at an alien: it hurts, moves, marks or stuns one. A move alone is aimed too, toward its target. */
 export const aimed = (id: CardId) => {
   const k = CARDS[id]
-  return !!(k.damage || k.knock || k.pull || k.mark || k.stun || k.burn || k.chill || (k.move && k.type === 'skill'))
+  return deals(id) || !!(k.knock || k.pull || k.mark || k.stun || k.burn || k.chill || k.turret || k.fire || k.iceWall || (k.move && k.type === 'skill'))
+}
+
+/** Whether the card deals damage: its own, or as much as a stat or a stack says. */
+export const deals = (id: CardId) => {
+  const k = CARDS[id]
+  return !!(k.damage || k.from || k.perBurn || k.perChill)
 }
 
 /** A card's name, a + once upgraded. */
@@ -245,17 +288,29 @@ export function cardText(id: CardId, level = 1): string {
   const hits = n('hits')
   const parts = [
     n('move') && `Move ${n('move')}.`,
-    n('damage') && `Deal ${n('damage')} damage${hits > 1 ? ` ${hits} times` : ''}${k.area ? ` to the target and aliens within ${k.area}` : ''}.`,
+    n('chill') && k.perChill && `Apply ${n('chill')} Chill.`,
+    k.from === 'block' && n('block') && `Gain ${n('block')} Block.`,
+    k.from === 'block' && n('block') && `Gain ${n('block')} Block.`,
+    k.from && `Deal damage equal to ${k.from === 'block' ? 'Block' : `Armor, at most ${POWERHOUSE_ARMOR}`}${k.times ? ` ×${k.times}` : ''}.`,
+    n('damage') && `Deal ${n('damage')} damage${hits > 1 ? ` ${hits} times` : ''}${k.area ? ` to the target and aliens within ${k.area}` : k.line ? ` to the target and aliens ${k.line - 1} tiles behind it` : ''}.`,
+    n('perMark') && `Deal ${n('perMark')} more per Mark.`,
+    n('perBurn') && `Consume Burn: deal ${n('perBurn')} per stack.`,
+    n('perChill') && `Deal ${n('perChill')} per Chill.`,
     n('marked') && `${n('marked')} more on a target with Mark.`,
     n('knock') && `Knockback ${n('knock')}.`,
     n('pull') && `Pull ${n('pull')}.`,
     n('burn') && `Apply ${n('burn')} Burn.`,
-    n('chill') && `Apply ${n('chill')} Chill.`,
+    n('chill') && !k.perChill && `Apply ${n('chill')} Chill.`,
+    k.iceWall && 'Raise an ice wall behind the target.',
     n('mark') && `Apply ${n('mark')} Mark.`,
     k.stun && (k.area && !n('damage') ? `Stun the target and aliens within ${k.area}.` : 'Stun.'),
+    k.turret && `Place a Turret on the target's tile and adjacent tiles.`,
+    n('turrets') && `Place ${n('turrets')} Turrets under the nearest aliens.`,
+    k.fire && 'Set the target and adjacent tiles on fire.',
     n('aim') && `Aim ${n('aim')}.`,
+    n('reach') && `Next attack: ${n('reach')} more range.`,
     n('retreat') && `Retreat ${n('retreat')}.`,
-    n('block') && `Gain ${n('block')} Block.`,
+    n('block') && k.from !== 'block' && `Gain ${n('block')} Block.`,
     n('armor') && `Gain ${n('armor')} Armor.`,
     n('heal') && `Heal ${n('heal')}.`,
     k.cloak && 'Cloak.',

@@ -10,6 +10,7 @@ import type { Card } from './cards'
 import type { WeaponId } from './weapons'
 import type { Intent } from './turn'
 import type { ChallengeId } from './challenges'
+import type { ClassId } from './classes'
 import { type Bulk, type Edge, type Ground, type Prop, type Terrain, type TerrainKind } from './terrain'
 
 export type { Bulk }
@@ -141,7 +142,7 @@ export type GearEffect = 'bellows' | 'frostbite' | 'tracer' | 'incendiary' | 'pi
 /** Something a relic does; relics.ts says what each does. */
 export type RelicEffect = 'satchel' | 'domino' | 'opener' | 'rearm' | 'feast' | 'phoenix' | 'accelerant' | 'wildfire' | 'ignite' | 'freeze' | 'shatter' | 'thermal' | 'spotter' | 'exploit' | 'momentum' | 'bloodRite' | 'armored' | 'conductor' | 'kindling' | 'overkill' | 'brittle' | 'pyre' | 'hex' | 'sentinel' | 'net' | 'glacial' | 'entryBlast' | 'entryShred' | 'entryFrost' | 'entryWall' | 'encore' | 'beacon' | 'relay' | 'flare' | 'bounty' | 'impetus' | 'catalyst' | 'chrono' | 'fracture' | 'eternal' | 'frostHeart' | 'ledger' | 'gravity' | 'ironclad' | 'split' | 'ram' | 'overflow' | 'adrenal' | 'hairTrigger' | 'stagger' | 'lodestone' | 'shell' | 'lockOn'
 /** Anything a unit's gear, relics, cards, Guardian trait or alien power do, and the cancellations; combat applies them. */
-export type Effect = GearEffect | RelicEffect | Exam | 'blink' | 'pounce' | 'stun' | 'frozen' | 'quenched' | 'thawed' | 'unlocked' | 'glassEdge'
+export type Effect = GearEffect | RelicEffect | ClassId | Exam | 'turret' | 'iceWall' | 'blink' | 'pounce' | 'stun' | 'frozen' | 'quenched' | 'thawed' | 'unlocked' | 'glassEdge'
 
 /** How a unit chooses where to stand; each is described where combat applies it. */
 export type Stance = 'balanced' | 'rush' | 'anchor' | 'standoff'
@@ -173,7 +174,7 @@ export interface Reserve {
 }
 
 /** What every unit starts a battle with: no stacks, no counts. */
-export const FRESH = { burn: 0, chill: 0, mark: 0, frozen: false, shifted: false, numb: 0, might: 0, aim: 0, combo: 0, comboOn: 0, exposed: 0, hits: 0 }
+export const FRESH = { burn: 0, chill: 0, mark: 0, frozen: false, shifted: false, numb: 0, might: 0, aim: 0, combo: 0, comboOn: 0, exposed: 0, hits: 0, stepped: false, reach: 0 }
 
 export interface Unit {
   id: number
@@ -225,6 +226,12 @@ export interface Unit {
   booming: number
   /** Damage its hits do more this battle: Might, from kills, falls and slams; a feeder's growth. */
   might: number
+  /** Whether a card moved it this turn. */
+  stepped: boolean
+  /** Which way it faces, a step on each axis: the way it last walked, or away from the hero that displaced it. */
+  facing?: Tile
+  /** Range its next card attack has more. */
+  reach: number
   /** Damage its next card attack does more on its first hit, from Aim. */
   aim: number
   /** Hits in a row on the alien `comboOn`, for Focus Fire. */
@@ -339,6 +346,14 @@ export interface Battle {
   opening: boolean
   /** Tiles of acid, each with the alien turns it has left. */
   acid: { x: number; y: number; turns: number }[]
+  /** Tiles with a Turret. */
+  turrets: Tile[]
+  /** Whether the hero has landed a hit this turn. */
+  opened: boolean
+  /** Set as the hero's turn ends, until what ends it lands. */
+  ending: boolean
+  /** Burn, Chill and Mark the hero's on-hit riders have applied with the card under way. */
+  riders: { burn: number; chill: number; mark: number }
   /** Tiles of fire, each with the alien turns it has left. */
   fire: { x: number; y: number; turns: number }[]
   /** Where civilians a harvester killed lie, to rise as husks on the next alien turn. */

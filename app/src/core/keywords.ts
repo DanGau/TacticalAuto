@@ -3,6 +3,7 @@ import { CANCELS, QUANTITIES } from './quantities'
 import { CLOAK_DAMAGE, NUMB_SOAK, SUPPRESS_DAMAGE } from './battle'
 import { WEAKEN_TURNS } from './stacks'
 import { SLAM_DAMAGE } from './wound'
+import { TURRET_DAMAGE, TURRET_MAX } from './classes'
 
 /** Statuses and terms that are not quantities, by the word text names them with. */
 const TERMS = {
@@ -27,6 +28,7 @@ const TERMS = {
   Retain: 'Not discarded at the end of the turn.',
   Consume: 'Remove all of a stack to pay for an effect.',
   Thorns: 'When hit: deal N damage to the attacker.',
+  Turret: `End of turn: deal ${TURRET_DAMAGE} damage to the alien on its tile. At most ${TURRET_MAX} on the board.`,
 } as const
 
 export interface Keyword {

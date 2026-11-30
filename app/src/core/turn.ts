@@ -1,14 +1,17 @@
 // The hero's turn: Energy, drawing, playing a card and what it does, ending the turn; and each alien's intent.
-import { BASE_STATS, CHRONO_EVERY, isSoldier, PSI_RANGE, SPIT_DAMAGE, BURST_DAMAGE, MIGHT_MAX, type Battle, type Tile, type Unit } from './battle'
-import { aimed, amount, CARDS, costOf, exhausts, type Card } from './cards'
+import { BASE_STATS, CHRONO_EVERY, GRID, isSoldier, PSI_RANGE, SPIT_DAMAGE, BURST_DAMAGE, MIGHT_MAX, type Battle, type Tile, type Unit } from './battle'
+import { aimed, amount, CARDS, costOf, deals, exhausts, type Card } from './cards'
+import { BEACON_BLOCK, POWERHOUSE_ARMOR, TURRET_MAX } from './classes'
+import { PROP_BULK } from './terrain'
+import { fx } from './sources'
 import type { GameEvent } from './combat-event'
-import { distance } from './grid'
-import { has, onTile, shootable } from './fighters'
+import { blocked, distance, onGrid, walks } from './grid'
+import { FIRE_TURNS, has, onTile, shootable } from './fighters'
 import { shoot } from './attack'
 import { knockback } from './knockback'
 import { bestPath, paths, walk } from './pathing'
 import { canShoot, lineOfSight, odds } from './sight'
-import { chillUnit, kindle, markUnit } from './stacks'
+import { chillUnit, kindle, markUnit, ride } from './stacks'
 import { moved, wound } from './wound'
 import { sight } from './sides'
 import { cloakOn, feed } from './abilities'
@@ -20,7 +23,7 @@ export const DRAW = 5
 /** The most cards a hand holds. */
 export const HAND_MAX = 10
 /** The most Aim the hero holds. */
-export const AIM_MAX = 8
+export const AIM_MAX = 12
 
 /** What an alien will do on its turn, as the board stands: attack `target` for `damage`, use a power, move, or nothing while stunned. */
 export interface Intent {
@@ -64,8 +67,11 @@ export function draw(battle: Battle, n: number): void {
 export function beginTurn(battle: Battle): void {
   const hero = heroOf(battle)
   battle.energy = ENERGY
+  battle.riders = { burn: 0, chill: 0, mark: 0 }
+  battle.opened = false
   if (hero) {
     hero.block = 0
+    hero.stepped = false
     if (hero.panicked || hero.frozen) {
       battle.energy = 0
       hero.panicked = false
@@ -88,10 +94,14 @@ export function endTurn(battle: Battle): void {
   battle.turn = 'alien'
   battle.shooter = 0
   battle.intents = []
+  battle.ending = true
+  // Aim unspent is lost, but a Deadeye's.
+  const hero = heroOf(battle)
+  if (hero && !has(hero, 'sniper')) hero.aim = 0
 }
 
 /** The reach of a card's hits: its own, else the hero's weapon's. */
-const reachOf = (card: Card, hero: Unit) => CARDS[card.id].range ?? hero.stats.range
+const reachOf = (card: Card, hero: Unit) => (CARDS[card.id].range ?? hero.stats.range) + (deals(card.id) ? hero.reach : 0)
 
 /** Tiles the card moves the hero, none while it is rooted. */
 const stepsOf = (card: Card, hero: Unit) => (hero.rooted > 0 ? 0 : amount(card.id, card.level, 'move'))
@@ -138,22 +148,34 @@ export function resolve(battle: Battle): GameEvent[] {
   const target = battle.units.find((u) => u.id === queued.target)
   const src = { kind: 'card' as const, id: card.id }
   if (stepsOf(card, hero) > 0) step(battle, hero, card, target, events)
-  const caught = target ? [target, ...(kind.area ? battle.units.filter((u) => u.side === 'alien' && u !== target && u.revealed && distance(u, target) <= kind.area!) : [])] : []
+  const tiles = target ? hitTiles(hero, card, target) : []
+  const caught = target ? [target, ...battle.units.filter((u) => u.side === 'alien' && u !== target && u.revealed && tiles.some((t) => t.x === u.x && t.y === u.y))] : []
   battle.actor = hero.id
-  if (target && n('damage') > 0) {
-    const { hits, damage } = volley(hero, Math.max(1, n('hits')), n('damage'))
-    const first = hero.aim + (target.mark > 0 ? n('marked') : 0)
+  battle.riders = { burn: 0, chill: 0, mark: 0 }
+  if (kind.from === 'block') hero.block = (hero.block ?? 0) + n('block')
+  if (target && kind.perChill) chillUnit(battle, target, n('chill'), events)
+  if (target && deals(card.id)) {
+    const range = reachOf(card, hero)
+    const { hits, damage } = volley(hero, Math.max(1, n('hits')), cardDamage(hero, card, target))
+    const burnt = n('perBurn') > 0 ? target.burn : 0
+    if (burnt > 0) target.burn = 0
+    const first = hero.aim + (target.mark > 0 ? n('marked') : 0) + n('perBurn') * burnt
     hero.aim = 0
-    for (let hit = 0; hit < hits && target.hp > 0 && hero.hp > 0; hit++) events.push(...strike(battle, hero, target, damage + (hit === 0 ? first : 0), reachOf(card, hero), hit))
+    hero.reach = 0
+    for (let hit = 0; hit < hits && target.hp > 0 && hero.hp > 0; hit++) events.push(...strike(battle, hero, target, damage + (hit === 0 ? first : 0), range, hit))
     for (const other of caught.slice(1).filter((u) => u.hp > 0)) {
-      const dealt = n('damage') + strength(hero) + odds(battle, hero, other)
+      const dealt = hits * (damage + strength(hero) + odds(battle, hero, other))
       events.push({ type: 'hurt', id: other.id, amount: dealt, cause: 'impact' })
       wound(battle, other, dealt, events)
+      if (has(hero, 'pyro')) ride(battle, other, 'burn', hits, events)
     }
   }
+  if (kind.turret || (has(hero, 'engineer') && deals(card.id) && tiles.length > 0)) placeTurrets(battle, [target!, ...tiles])
+  if (n('turrets') > 0) placeTurrets(battle, battle.units.filter((u) => u.side === 'alien' && u.revealed && u.hp > 0).sort((a, b) => distance(a, hero) - distance(b, hero)).slice(0, n('turrets')))
+  if (kind.fire && target) for (const t of [target, ...tiles]) if (!onTile(battle.fire, t)) battle.fire.push({ x: t.x, y: t.y, turns: FIRE_TURNS })
   for (const foe of caught.filter((u) => u.hp > 0)) {
     if (n('burn') > 0) kindle(battle, foe, n('burn'), events)
-    if (n('chill') > 0) chillUnit(battle, foe, n('chill'), events)
+    if (n('chill') > 0 && !kind.perChill) chillUnit(battle, foe, n('chill'), events)
     if (n('mark') > 0 && foe.numb === 0 && !foe.resists.includes('mark')) markUnit(foe, n('mark'))
     if (kind.stun && !foe.boss) {
       foe.panicked = true
@@ -162,9 +184,11 @@ export function resolve(battle: Battle): GameEvent[] {
   }
   if (target && target.hp > 0 && n('knock') > 0) knockback(battle, hero, target, events, 1, n('knock'))
   if (target && target.hp > 0 && n('pull') > 0) knockback(battle, hero, target, events, -1, n('pull'), 0, 'tether')
+  if (target && kind.iceWall) iceWall(battle, hero, target, events)
   battle.actor = null
   if (n('retreat') > 0 && hero.rooted === 0) retreat(battle, hero, n('retreat'), events)
-  hero.block = (hero.block ?? 0) + n('block')
+  if (kind.from !== 'block') hero.block = (hero.block ?? 0) + n('block')
+  hero.reach += n('reach')
   hero.armor += n('armor')
   if (n('heal') > 0) {
     const healed = Math.min(n('heal'), hero.stats.hp - hero.hp)
@@ -184,6 +208,48 @@ export function resolve(battle: Battle): GameEvent[] {
 
 /** Damage a hero's hits do more for its stats beyond the base: from its class, gear and level. */
 const strength = (hero: Unit) => hero.stats.damage - BASE_STATS.damage
+
+/** Damage each hit of `card` does `target` before the hero's stats: the card's own, or its Block or Armor; and more per Mark on it. */
+export function cardDamage(hero: Unit, card: Card, target: Unit): number {
+  const k = CARDS[card.id]
+  const n = (of: Parameters<typeof amount>[2]) => amount(card.id, card.level, of)
+  const own = k.from ? (k.from === 'block' ? (hero.block ?? 0) : Math.min(hero.armor, POWERHOUSE_ARMOR)) * (k.times ?? 1) : n('damage')
+  return own + n('perMark') * target.mark + n('perChill') * target.chill
+}
+
+/** The tiles beside the target a card's damage reaches: within its area, or along its line away from the hero. */
+export function hitTiles(hero: Tile, card: Card, target: Tile): Tile[] {
+  const k = CARDS[card.id]
+  if (k.line) {
+    const step = { x: Math.sign(target.x - hero.x), y: Math.sign(target.y - hero.y) }
+    return Array.from({ length: k.line - 1 }, (_, i) => ({ x: target.x + step.x * (i + 1), y: target.y + step.y * (i + 1) })).filter((t) => onGrid(t.x, t.y))
+  }
+  const out: Tile[] = []
+  for (let dy = -(k.area ?? 0); dy <= (k.area ?? 0); dy++)
+    for (let dx = -(k.area ?? 0); dx <= (k.area ?? 0); dx++) if ((dx || dy) && onGrid(target.x + dx, target.y + dy)) out.push({ x: target.x + dx, y: target.y + dy })
+  return out
+}
+
+/** Places Turrets on `tiles`, the oldest going past TURRET_MAX. */
+function placeTurrets(battle: Battle, tiles: Tile[]): void {
+  // Tiles an alien stands on are placed last, so the cap drops the empty first.
+  const occupied = (t: Tile) => (battle.units.some((u) => u.side === 'alien' && u.x === t.x && u.y === t.y) ? 1 : 0)
+  for (const t of [...tiles].sort((a, b) => occupied(a) - occupied(b))) if (!onTile(battle.turrets, t)) battle.turrets.push({ x: t.x, y: t.y })
+  battle.turrets = battle.turrets.slice(-TURRET_MAX)
+}
+
+/** Raises an ice wall on the free tile behind `target`, away from the hero: water frozen solid, which bars the way. */
+function iceWall(battle: Battle, hero: Unit, target: Unit, events: GameEvent[]): void {
+  const at = { x: target.x + Math.sign(target.x - hero.x), y: target.y + Math.sign(target.y - hero.y) }
+  if (!onGrid(at.x, at.y) || blocked(battle, at.x, at.y) || battle.ground[at.y * GRID + at.x] === 'void') return
+  battle.props[at.y * GRID + at.x] = 'water'
+  battle.bulk[at.y * GRID + at.x] = PROP_BULK.water
+  battle.ground[at.y * GRID + at.x] = 'ice'
+  walks.delete(battle)
+  events.push(fx(target.id, 'iceWall', 0))
+}
+
+
 
 /** A card's hits as the hero lands them: Twinned gear and Hair Trigger each add a hit to one of 2 or more; Split Rounds doubles the hits at half damage. */
 function volley(hero: Unit, hits: number, damage: number): { hits: number; damage: number } {
@@ -218,8 +284,11 @@ export function retreatPath(battle: Battle, hero: Unit, tiles: number): Tile[] {
   return bestPath(paths(battle, hero, tiles), hero, (end, steps) => [harm(end), threatAt(battle, hero, end), -Math.min(...aliens.map((a) => distance(a, end))), steps])
 }
 
+/** A Retreat; a Beacon gains Block per tile. */
 function retreat(battle: Battle, hero: Unit, tiles: number, events: GameEvent[]): void {
-  go(battle, hero, retreatPath(battle, hero, tiles), events)
+  const path = retreatPath(battle, hero, tiles)
+  go(battle, hero, path, events)
+  if (has(hero, 'support')) hero.block = (hero.block ?? 0) + BEACON_BLOCK * path.length
 }
 
 /** Damage the aliens' intents would deal the hero standing on `tile`, before its Block; a power aimed at it counts as PANIC_THREAT. */
@@ -235,6 +304,7 @@ export const PANIC_THREAT = 3
 function go(battle: Battle, hero: Unit, path: Tile[], events: GameEvent[]): void {
   if (path.length === 0) return
   walk(battle, hero, path, events)
+  hero.stepped = true
   moved(battle, hero, events)
   events.push(...sight(battle))
 }

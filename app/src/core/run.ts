@@ -398,7 +398,7 @@ export function advance(run: Run): void {
   deal(run.battle, run.deck)
 }
 
-/** The hero as it goes into a battle: its stats, health, way of standing and every effect its gear and relics give. */
+/** The hero as it goes into a battle: its stats, health, way of standing, its class's rule and every effect its gear and relics give. */
 export function reserveOf(run: Run): Reserve {
   const s = run.hero
   return {
@@ -407,6 +407,6 @@ export function reserveOf(run: Run): Reserve {
     weapon: s.gear?.weapon,
     hp: health(run, s),
     stance: weaponOf(s)?.stance ?? (s.cls ? CLASSES[s.cls].stance : 'balanced'),
-    effects: [s.gear?.effect, ...run.relics.map((id) => RELICS[id].effect)].flatMap((effect) => effect ?? []),
+    effects: [s.cls, s.gear?.effect, ...run.relics.map((id) => RELICS[id].effect)].flatMap((effect) => effect ?? []),
   }
 }

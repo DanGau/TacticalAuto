@@ -1,11 +1,12 @@
 // Driving a unit back, and what it hits or falls from: a ledge, a window, or the edge of the world.
 import { fx, srcOf } from './sources'
-import { BURN_STACKS, CHILL_SLIDE, GRID, type Battle, type Effect, type Tile, type Unit } from './battle'
+import { BURN_STACKS, CHILL_FREEZE, CHILL_SLIDE, GRID, type Battle, type Effect, type Tile, type Unit } from './battle'
 import type { GameEvent } from './combat-event'
 import { blocked, CLIFF, distance, edgeBetween, freeTilesNear, heightAt, onGrid, unitAt, unwalled, walks } from './grid'
 import { fireproof, foeHas, has, onTile } from './fighters'
 import { SLAM_DAMAGE, wound } from './wound'
-import { displaced, fell, kindle, slammed, strikerOf } from './stacks'
+import { chillUnit, displaced, fell, kindle, slammed, strikerOf } from './stacks'
+import { CRYO_KNOCK } from './classes'
 
 /** Damage a fall beyond the unit's jump does for each level dropped; what one over the edge does to a hero or a boss, which catches the edge. Any other alien is lost. */
 export const FALL_DAMAGE = 2
@@ -121,7 +122,8 @@ export function fall(battle: Battle, unit: Unit, from: Tile, to: Tile, events: G
 export function knockback(battle: Battle, unit: Unit, target: Unit, events: GameEvent[], way = 1, tiles = 1, slam = SLAM_DAMAGE, effect: Effect = way > 0 ? 'thunder' : 'tether'): void {
   const back = way > 0 ? knockWay(battle, unit, target) : undefined
   const step = back ?? { x: way * Math.sign(target.x - unit.x), y: way * Math.sign(target.y - unit.y) }
-  drive(battle, target, step, tiles, events, way > 0 ? slam : 0, effect, way > 0)
+  const more = way > 0 && target.chill > 0 && actorHas(battle, 'cryo') ? CRYO_KNOCK : 0
+  drive(battle, target, step, tiles + more, events, way > 0 ? slam : 0, effect, way > 0)
 }
 
 /** Tiles more `target` slides when knocked back: CHILL_SLIDE while chilled or on ice. */
@@ -176,6 +178,9 @@ export function drive(battle: Battle, target: Unit, step: Tile, tiles: number, e
   }
   if (!stopped || slam === 0) return false
   const into = unitAt(battle, target.x + step.x, target.y + step.y)
+  const wall = { x: target.x + step.x, y: target.y + step.y }
+  // A Cryo's Chilled alien slammed into water freezes.
+  if (onGrid(wall.x, wall.y) && battle.props[wall.y * GRID + wall.x] === 'water' && target.chill > 0 && actorHas(battle, 'cryo')) chillUnit(battle, target, CHILL_FREEZE, events)
   // A chilled alien that slides into something takes the blow of the hero that sent it.
   const hard = slam + (path.length > tiles ? strikerOf(battle, target).stats.damage : 0)
   events.push(fx(target.id, effect, -hard))
@@ -205,5 +210,8 @@ export function pull(battle: Battle, target: Unit, to: Tile, events: GameEvent[]
   events.push({ type: 'move', src: srcOf('lodestone'), id: target.id, path, with: 'lodestone' })
 }
 
+/** Whether the acting hero has `effect`. */
+const actorHas = (battle: Battle, effect: Effect) => battle.units.some((u) => u.id === battle.actor && u.side === 'human' && has(u, effect))
+
 /** Whether the acting hero's knockbacks knock on, by Domino Rig. */
-const dominoes = (battle: Battle) => battle.units.some((u) => u.id === battle.actor && u.side === 'human' && has(u, 'domino'))
+const dominoes = (battle: Battle) => actorHas(battle, 'domino')

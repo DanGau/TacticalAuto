@@ -10,7 +10,31 @@ import { alienAction } from './abilities'
 import { armed, moveSide } from './sides'
 import { tallyOf } from './wound'
 import { thaw } from './stacks'
-import { beginTurn, resolve } from './turn'
+import { beginTurn, heroOf, resolve } from './turn'
+import { POWERHOUSE_ARMOR, TURRET_DAMAGE } from './classes'
+import { has, onTile } from './fighters'
+import { fx } from './sources'
+import { wound } from './wound'
+
+/** What the hero's turn ending sets off: a Powerhouse that held still turns Block to Armor; each Turret hits the alien on it. */
+function turnEnds(battle: Battle): GameEvent[] {
+  const hero = heroOf(battle)
+  if (!hero) return []
+  const events: GameEvent[] = []
+  if (has(hero, 'heavy') && !hero.stepped && (hero.block ?? 0) > 0 && hero.armor < POWERHOUSE_ARMOR) {
+    const gain = Math.min(hero.block!, POWERHOUSE_ARMOR - hero.armor)
+    hero.armor += gain
+    hero.block! -= gain
+    events.push(fx(hero.id, 'heavy', gain))
+  }
+  battle.actor = hero.id
+  for (const alien of battle.units.filter((u) => u.side === 'alien' && u.hp > 0 && onTile(battle.turrets, u))) {
+    events.push(fx(alien.id, 'turret', -TURRET_DAMAGE))
+    wound(battle, alien, TURRET_DAMAGE, events)
+  }
+  battle.actor = null
+  return events
+}
 
 /** The next alien's action on the enemy's turn, each acting once, lowest id first: what its kind does in place of a shot, else a shot. Empty once every alien has acted. */
 function alienActs(battle: Battle): GameEvent[] {
@@ -56,6 +80,11 @@ function act(battle: Battle): GameEvent[] {
       continue
     }
     if (battle.stage === 'play') return battle.queued ? resolve(battle) : []
+    if (battle.ending) {
+      battle.ending = false
+      const events = turnEnds(battle)
+      if (events.length > 0) return events
+    }
     const action = alienActs(battle)
     if (action.length > 0) return action
     for (const u of battle.units) u.surprised = Math.max(0, u.surprised - 1)

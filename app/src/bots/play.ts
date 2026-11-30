@@ -1,8 +1,11 @@
 // Playing a battle's cards: each bot's choice of the next card and target, or ending the turn.
 import type { Action } from '../core/apply'
 import type { Battle, Unit } from '../core/battle'
-import { aimed, amount, CARDS, costOf, type Card } from '../core/cards'
-import { heroOf, retreatPath, targetsOf, threatAt } from '../core/turn'
+import { aimed, amount, CARDS, costOf, deals, type Card } from '../core/cards'
+import { cardDamage, heroOf, hitTiles, retreatPath, targetsOf, threatAt } from '../core/turn'
+import { BEACON_BLOCK, PHANTOM_FACTOR, RIDER_CAP, TURRET_DAMAGE, VANGUARD_DAMAGE } from '../core/classes'
+import { has } from '../core/fighters'
+import { behind } from '../core/attack'
 import { randomInt } from '../core/rng'
 
 /** Every play open now: each card of the hand at each target it may take, or none if it takes none. */
@@ -46,31 +49,48 @@ function worth(battle: Battle, card: Card, target: Unit | undefined, keen: boole
   const n = (of: Parameters<typeof amount>[2]) => amount(card.id, card.level, of)
   const coming = incoming(battle)
   let value = 0
+  const others = target ? battle.units.filter((u) => u.side === 'alien' && u !== target && u.hp > 0 && hitTiles(hero, card, target).some((t) => t.x === u.x && t.y === u.y)).length : 0
   if (target) {
     const hits = Math.max(1, n('hits'))
-    const dealt = n('damage') > 0 ? (n('damage') + hero.might + Math.max(0, hero.stats.damage - 3)) * hits + hero.aim + (target.mark > 0 ? n('marked') : 0) : 0
+    const each = cardDamage(hero, card, target)
+    const rule = (has(hero, 'assault') && hero.stepped ? VANGUARD_DAMAGE : 0) + (has(hero, 'phantom') && target.mark > 0 && (hero.cloaked || behind(hero, target)) ? (PHANTOM_FACTOR - 1) * each : 0)
+    const dealt = deals(card.id) ? (each + rule + hero.might + Math.max(0, hero.stats.damage - 3)) * hits + hero.aim + (target.mark > 0 ? n('marked') : 0) + n('perBurn') * target.burn : 0
     const left = target.hp + target.armor
     value += 0.5 * Math.min(dealt, left)
     if (dealt >= left) value += keen ? 1.2 * threatOf(battle, target.id) + 2 : 2
-    if (k.area) value += 0.5 * battle.units.filter((u) => u.side === 'alien' && u !== target && Math.abs(u.x - target.x) <= k.area! && Math.abs(u.y - target.y) <= k.area!).length * n('damage')
+    value += 0.5 * others * each * hits
+    if (has(hero, 'engineer') && deals(card.id) && (k.area || k.line)) value += TURRET_DAMAGE * (others + 1) * 0.5
+    if (k.turret) value += TURRET_DAMAGE * (others + 1)
+    if (k.fire) value += others + 1
+    if (has(hero, 'pyro') && deals(card.id)) value += 0.4 * Math.min(RIDER_CAP, hits * (others + 1))
     if (k.stun && !target.boss) value += keen ? threatOf(battle, target.id) : 1
     if (!keen && n('damage') > 0) value += 2 / Math.max(1, left)
     value += 0.4 * (n('burn') + n('chill') + n('mark') + n('knock') + n('pull'))
   }
-  const block = n('block') + (k.cloak ? coming : 0)
+  const block = k.from === 'block' ? 0 : n('block') + (k.cloak ? coming : 0)
   value += keen ? Math.min(block, coming) + 0.1 * block : coming > 0 ? 0.8 * block : 0.1 * block
+  // A Powerhouse keeps its Block as Armor, so Block pays past what is coming; a Shield Bash's Block adds to its own hit.
+  if (has(hero, 'heavy') && !hero.stepped) value += 0.4 * n('block')
+  if (k.from === 'block') value += 0.5 * Math.min(n('block'), coming) + 0.5 * n('block')
+  value += TURRET_DAMAGE * n('turrets')
+  // A Vanguard's move first lifts every hit in hand; a Powerhouse's move throws away its Armor.
+  const moves = n('move') > 0 || n('retreat') > 0
+  if (moves && has(hero, 'assault') && !hero.stepped) value += VANGUARD_DAMAGE * battle.pile.hand.reduce((sum, c) => sum + (CARDS[c.id].type === 'attack' && c !== card ? Math.max(1, amount(c.id, c.level, 'hits')) : 0), 0) * 0.5
+  if (moves && has(hero, 'heavy') && !hero.stepped) value -= 0.5 * (hero.block ?? 0)
+  if (n('reach') > 0) value += stranded ? 3 : 0.2
+  if (has(hero, 'support')) value += 0.5 * BEACON_BLOCK * n('retreat')
   value += 0.8 * n('armor') + 0.8 * Math.min(n('heal'), hero.stats.hp - hero.hp)
   value += 1.5 * n('energy') + 1 * n('draw')
   if (k.type === 'power') value += battle.round <= 2 ? 4 : 2
   if (n('might') > 0) value += 2 * n('might')
-  value += 0.4 * n('aim')
+  value += (has(hero, 'sniper') ? 0.7 : 0.4) * n('aim')
   // A Retreat pays by the intents it dodges.
   if (n('retreat') > 0 && coming > 0 && hero.rooted === 0) {
     const end = retreatPath(battle, hero, n('retreat')).at(-1)
     if (end) value += (keen ? 1 : 0.8) * (coming - Math.max(0, threatAt(battle, hero, end) - (hero.block ?? 0)))
   }
   // A move pays when it brings an attack in hand into reach.
-  if ((n('move') > 0 || n('retreat') > 0) && n('damage') === 0) {
+  if ((n('move') > 0 || n('retreat') > 0) && !deals(card.id)) {
     value += stranded && n('move') > 0 ? 3 : 0.3
   }
   return value
@@ -82,7 +102,7 @@ export function bestPlay(battle: Battle, keen: boolean): Action {
   let top = keen ? 0.4 : 0.2
   const open = plays(battle)
   // An attack in hand with no target: a move that brings one in reach pays.
-  const stranded = battle.pile.hand.some((c, i) => CARDS[c.id].damage && !open.some((o) => o.index === i))
+  const stranded = battle.pile.hand.some((c, i) => deals(c.id) && !open.some((o) => o.index === i))
   for (const option of open) {
     const card = battle.pile.hand[option.index]
     const target = battle.units.find((u) => u.id === option.target)

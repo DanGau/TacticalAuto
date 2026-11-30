@@ -8,6 +8,7 @@ import { formatRest, POLICIES } from './rest'
 import { formatPower, loadoutOf, SINGLES } from './power'
 import { byBattle, byGoal, formatDiagnosis, formatReport, ranked, report, OPENING_FLOOR, STRATEGIC_FLOOR, BOSS_ROUNDS_FLOOR, HIT_CEILING } from './report'
 import { OPENING } from '../core/progress'
+import { CELLS, formatCross } from './cross'
 
 const { values } = parseArgs({
   options: {
@@ -28,6 +29,8 @@ const { values } = parseArgs({
     loadouts: { type: 'string', default: '' },
     /** Fail if the strategic bot wins fewer runs than STRATEGIC_FLOOR or fewer opening battles than OPENING_FLOOR, a late boss falls faster than BOSS_ROUNDS_FLOOR, or a hit passes HIT_CEILING. */
     floor: { type: 'boolean', default: false },
+    /** Print the cross report: the strategic bot playing every weapon and class cell on the same seeds. */
+    cross: { type: 'boolean', default: false },
     json: { type: 'boolean', default: false },
     /** Most sim processes at once; by default one fewer than the cores. */
     workers: { type: 'string' },
@@ -40,7 +43,9 @@ const start = Number(values['seed-start'])
 const doctrines = values.doctrine.split(',').filter(Boolean) as DoctrineId[]
 for (const id of doctrines) if (!(id in DOCTRINES)) throw new Error(`unknown doctrine "${id}"; choose from ${Object.keys(DOCTRINES).join(', ')}`)
 
-if (values.power || values.loadouts) {
+if (values.cross) {
+  console.log(formatCross(await playAll(['strategic'], runs, start, { doctrines, threads, loadouts: CELLS })))
+} else if (values.power || values.loadouts) {
   const asked = values.loadouts.split(',').filter(Boolean)
   const names = asked.length ? [...new Set(['none', ...asked.flatMap((n) => n.split('+').flatMap((id, i, ids) => [id, ids.slice(0, i + 1).join('+')])), ...asked])] : SINGLES
   const played = await playAll(['strategic'], runs, start, { doctrines, threads, loadouts: Object.fromEntries(names.map((n) => [n, loadoutOf(n)])) })

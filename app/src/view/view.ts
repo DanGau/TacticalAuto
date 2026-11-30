@@ -161,7 +161,7 @@ export async function createView(): Promise<View> {
         await play(s, battle, events)
       }
       sync(s, run, battle)
-      if (events.some((e) => e.type === 'rocket')) drawTerrain(s, battle)
+      if (events.some((e) => e.type === 'rocket' || (e.type === 'effect' && e.effect === 'iceWall'))) drawTerrain(s, battle)
       drawFog(s, battle, true)
       if (!animate) {
         if (battle.phase !== 'deploy') s.look(home(settled(s.camera.yaw)))

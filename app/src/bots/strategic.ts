@@ -11,7 +11,7 @@ import { health, makes, reads, soldierStats } from '../core/hero'
 import { RELICS, type RelicId } from '../core/relics'
 import { CANCELS, cancelling, type Cancel, type Flow } from '../core/quantities'
 import { CARDS, type CardId } from '../core/cards'
-import { starterSize, UPGRADED } from '../core/deck'
+import { bridging, starterSize, UPGRADED } from '../core/deck'
 import { bestPlay } from './play'
 import type { Bot } from './bots'
 import { EXAMS } from '../core/exams'
@@ -136,7 +136,23 @@ const REST = 0.75
 const RARITY_WORTH = { basic: 0.5, common: 1, rare: 2, epic: 3 }
 
 /** What card `id` is worth in the deck, wherever it is drawn: its rarity and what it adds to the combos. */
-export const cardWorth = (run: Run, id: CardId) => RARITY_WORTH[CARDS[id].rarity] + 0.5 * comboWorth(run, CARDS[id])
+export const cardWorth = (run: Run, id: CardId) => RARITY_WORTH[CARDS[id].rarity] + 0.5 * comboWorth(run, CARDS[id]) + (run.hero.cls ? 0.5 * CLASS_FIT[run.hero.cls](CARDS[id]) : 0) + (bridging(run, id) ? BRIDGE_WORTH : 0)
+
+/** What a card is worth more to each class's rule: what the rule rides on or rewards. */
+const CLASS_FIT: Record<ClassId, (k: (typeof CARDS)[CardId]) => number> = {
+  assault: (k) => (k.move ? 1 : 0) + (k.type === 'attack' && (amount(k, 'hits') > 1) ? 0.5 : 0),
+  heavy: (k) => (k.block || k.armor || k.from ? 1 : 0) - (k.move ? 0.5 : 0),
+  sniper: (k) => (k.aim || k.mark || k.perMark || k.marked ? 1 : 0),
+  support: (k) => (k.retreat || k.block ? 1 : 0),
+  engineer: (k) => (k.area || k.line || k.turret || k.turrets ? 1.5 : 0),
+  pyro: (k) => (amount(k, 'hits') > 1 || k.area ? 1 : 0) + (k.perBurn ? 1 : 0),
+  cryo: (k) => (k.knock || k.chill || k.perChill ? 1 : 0),
+  phantom: (k) => (k.mark || k.cloak || (k.move && k.type === 'skill') ? 1 : 0),
+}
+const amount = (k: (typeof CARDS)[CardId], of: 'hits') => (typeof k[of] === 'number' ? (k[of] as number) : ((k[of] as readonly number[] | undefined)?.[0] ?? 0))
+
+/** What a bridge is worth more: the axis its cell lacks. */
+const BRIDGE_WORTH = 2
 
 /** The deck's cards' mean worth. */
 const deckWorth = (run: Run) => run.deck.reduce((sum, c) => sum + cardWorth(run, c.id), 0) / Math.max(1, run.deck.length)

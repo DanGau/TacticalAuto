@@ -458,7 +458,7 @@ test('the Smugglers\' Tunnel skips the next two stops and comes out anywhere in 
   for (const i of next) expect(legOf(raided).columns[1][i].stop).toMatchObject({ kind: 'battle', risk: 'dangerous' })
 })
 
-test("a soldier lands with its stance and the effects of its gear and the hero's relics", () => {
+test("a soldier lands with its stance, its class's rule and the effects of its gear and the hero's relics", () => {
   const run = travelling(['battle'])
   run.hero.cls = 'heavy'
   run.hero.gear = { id: 0, rarity: 'rare', name: 'Seeking Rifle', weapon: 'rifle', stats: {}, effect: 'tracer' }
@@ -466,7 +466,7 @@ test("a soldier lands with its stance and the effects of its gear and the hero's
   apply(run, { type: 'advance' })
   enterAt(run)
   const [unit] = run.battle!.units.filter(isSoldier)
-  expect(unit).toMatchObject({ stance: 'anchor', effects: ['tracer', 'opener'] })
+  expect(unit).toMatchObject({ stance: 'anchor', effects: ['heavy', 'tracer', 'opener'] })
   expect(unit.hp).toBe(soldierStats(run, run.hero).hp)
 })
 

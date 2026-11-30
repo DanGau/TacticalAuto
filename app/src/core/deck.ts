@@ -42,20 +42,37 @@ export function rarityChances(run: Run, elite: boolean): Record<Rarity, number> 
 export function offerable(run: Run, id: CardId): boolean {
   const k = CARDS[id]
   if (k.rarity === 'basic') return false
-  if (!k.cls && !k.weapons) return true
-  return k.cls === run.hero.cls || !!k.weapons?.includes(run.hero.gear?.weapon ?? 'rifle')
+  if (!k.classes && !k.weapons) return true
+  return (!!run.hero.cls && !!k.classes?.includes(run.hero.cls)) || !!k.weapons?.includes(run.hero.gear?.weapon ?? 'rifle')
 }
 
-/** `n` different cards the hero may be offered, each of a rarity drawn by rarityChances; within it, one a held doctrine favours is LEAN times as likely. */
+/** Whether card `id` is the bridge of the hero's class and weapon: in both its pools. */
+export const bridging = (run: Run, id: CardId) => !!run.hero.cls && !!CARDS[id].classes?.includes(run.hero.cls) && !!CARDS[id].bridges?.includes(run.hero.gear?.weapon ?? 'rifle')
+
+/** The pools a hero's offers come from, in turn. */
+export type Pool = 'weapon' | 'class' | 'neutral'
+const SOURCES: Pool[] = ['weapon', 'class', 'neutral']
+
+/** The pool card `id` is offered to the hero from: its class's if in it, else its weapon's, else neither's. */
+export const poolOf = (run: Run, id: CardId): Pool => (run.hero.cls && CARDS[id].classes?.includes(run.hero.cls) ? 'class' : CARDS[id].weapons ? 'weapon' : 'neutral')
+
+/** How many times as likely a bridge is offered as another card of its rarity, being in both the hero's pools. */
+export const BRIDGE_WEIGHT = 2
+
+/** `n` different cards the hero may be offered, each of a rarity drawn by rarityChances; within it, one a held doctrine favours is LEAN times as likely, and a bridge BRIDGE_WEIGHT times. */
 export function drawCards(run: Run, n: number, elite: boolean): CardId[] {
   const chances = rarityChances(run, elite)
   const drawn: CardId[] = []
   while (drawn.length < n) {
     const roll = random(run)
     const rarity: Rarity = roll < chances.epic ? 'epic' : roll < chances.epic + chances.rare ? 'rare' : 'common'
-    const pool = CARD_IDS.filter((id) => CARDS[id].rarity === rarity && offerable(run, id) && !drawn.includes(id))
-    if (pool.length === 0) continue
-    const weight = (id: CardId) => (run.doctrines.some((d) => DOCTRINES[d].favours(id)) ? LEAN : 1)
+    // Each offer in turn is from the weapon's pool, the class's, then neither's; a pool with no card left of the rarity gives way to any.
+    const open = CARD_IDS.filter((id) => offerable(run, id) && !drawn.includes(id))
+    const source = open.filter((id) => poolOf(run, id) === SOURCES[drawn.length % SOURCES.length])
+    const ofRarity = (ids: CardId[]) => ids.filter((id) => CARDS[id].rarity === rarity)
+    const pool = [ofRarity(source), source, ofRarity(open), open].find((p) => p.length > 0) ?? []
+    if (pool.length === 0) return drawn
+    const weight = (id: CardId) => (run.doctrines.some((d) => DOCTRINES[d].favours(id)) ? LEAN : 1) * (bridging(run, id) ? BRIDGE_WEIGHT : 1)
     let pick = random(run) * pool.reduce((sum, id) => sum + weight(id), 0)
     drawn.push(pool.find((id) => (pick -= weight(id)) < 0) ?? pool[pool.length - 1])
   }
