@@ -123,6 +123,8 @@
       .threat i { background: #ff6b5e; }
       .threat i.landed { background: #ffd84d; transition: width 0.6s 0.6s; }
       #fullscreen { position: absolute; bottom: 12px; left: 12px; z-index: 10; padding: 6px 10px; font-size: 18px; }
+      /* Clear of the hand's cards. */
+      @media (max-width: 960px) { body:has(#hand:not([hidden])) #fullscreen { bottom: auto; top: 36px; } }
       :fullscreen #fullscreen { display: none; }
       /* Installed, the game opens full screen already. */
       @media (display-mode: fullscreen), (display-mode: standalone) { #fullscreen { display: none; } }
@@ -215,7 +217,7 @@
         .recruit .rule { font-size: 12px; }
         .recruit .starter { align-self: stretch; }
         .recruit .starter .deck { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 5px; }
-        .recruit .starter .deck .tcard { min-height: 0; padding: 18px 4px 5px; }
+        .recruit .starter .deck .tcard { min-height: 0; padding: 26px 4px 5px; }
         .recruit .starter .tcard .art { display: none; }
         .recruit .actions button { padding: 8px; }
       }

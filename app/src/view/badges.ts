@@ -1,6 +1,8 @@
 // The stacks and counts a unit's token shows over its health: burn, chill, numbness, marks, Might, kept armor, a combo, exposure, the next every-Nth.
 import { CADENCE, type Battle, type Unit } from '../core/battle'
+import { awaiting } from '../core/combat'
 import { has } from '../core/fighters'
+import { slotsAt } from '../core/turn'
 import { CanvasTexture, Sprite as Billboard, SpriteMaterial } from 'three'
 import { css } from './shapes'
 import { COLOR } from './palette'
@@ -17,6 +19,7 @@ const MIGHT = 0xe8433a
 const MARK = 0xd36bff
 const COUNT = 0xb8c0cc
 
+const AIM = 0xffd84d
 const INTENT = 0xff5a5a
 
 /** What an alien's intent reads as over it: the damage it means to deal and to whom, a power, a move, or nothing while stunned. */
@@ -44,6 +47,13 @@ export function badges(unit: Unit, battle?: Battle): Badge[] {
   if (unit.exposed > 0) out.push({ text: '!', color: MIGHT })
   if (has(unit, 'cadence')) out.push({ text: `${unit.hits % CADENCE}/${CADENCE}`, color: COUNT })
   return out
+}
+
+/** On the player's turn, the cards of the hand that would hit `unit`, by their slots. */
+export function aimBadge(battle: Battle, unit: Unit): Badge[] {
+  if (unit.side !== 'alien' || !awaiting(battle)) return []
+  const slots = slotsAt(battle, unit.id)
+  return slots.length > 0 ? [{ text: `⌖ ${slots.join(' ')}`, color: AIM }] : []
 }
 
 /** Screen pixels a pill stands high, the gap between pills, and the board's size, which holds two rows. */

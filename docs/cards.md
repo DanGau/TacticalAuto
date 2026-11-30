@@ -20,6 +20,7 @@ Over each engaged alien its intent shows, as in Slay the Spire: **Attack** with 
 
 ## Card types
 
+- **Target.** A card that hits an alien opens with whom it hits ("Highest HP: Deal 12 damage."), and plays at once on that alien, the nearest of equals. Only those in range and line of sight count. Conditions are assigned in `core/cards.ts`: shotguns hit the nearest, snipers the highest HP or farthest, executes the lowest HP, areas where most aliens are caught. **Marked** and **Burning** need one. **Any**, on rare cards only, lets the player pick. Before it is played, each card names its target, and each alien shows the hand slots that would hit it (⌖ 1 3).
 - **Attack.** Deals damage to an alien. It needs a target in range and line of sight from where the hero stands. With none, the card is greyed and says why ("No target in range 1."). A card with **Move** reaches a target within its move plus its range, stepping first.
 - **Skill.** Block, moves, draw, Energy, healing and the like.
 - **Power.** Lasts the battle. Most lend a gear or relic effect to every attack, so the quantities below come from Powers.

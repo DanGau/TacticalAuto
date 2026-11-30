@@ -194,6 +194,7 @@ test('cancels: Burn meeting Chill Quenches, Displacing a Frozen alien Thaws it, 
   aliens[0].burn = 2
   play(battle, 'cryoGrenade', aliens[0].id)
   expect(aliens[0]).toMatchObject({ burn: 0, chill: 0 })
+  aliens[0].x = 16
   Object.assign(aliens[1], { chill: 3, frozen: true, mark: 2 })
   const events = play(battle, 'concussive', aliens[1].id)
   expect(aliens[1]).toMatchObject({ frozen: false, chill: 0, mark: 0 })

@@ -15,7 +15,7 @@ import { type Battle, CHRONO_EVERY } from '../core/battle'
 import { HOLD_ROUNDS } from '../core/goals'
 import { missionOrder, THREATS } from '../core/objectives'
 import { button, describe, STOP_NAMES } from './html'
-import { aimed } from '../core/cards'
+import { CARDS } from '../core/cards'
 import { DRAW, ENERGY, targetsOf } from '../core/turn'
 import { handPanel } from './hand'
 import { ARENA_KINDS } from '../core/arena-kinds'
@@ -87,7 +87,7 @@ export function createUi(act: (action: Action) => void): Ui {
   const dropPanel = document.getElementById('drop')!
   const handEl = document.getElementById('hand')!
   let choosing: Battle | null = null
-  /** The aimed card of the hand the player picked, waiting for its target. */
+  /** The Any card of the hand the player picked, waiting for its target. */
   let aiming: Battle['pile']['hand'][number] | null = null
   /** Whether the shop's deck is open to remove a card. */
   let removing = false
@@ -221,11 +221,11 @@ export function createUi(act: (action: Action) => void): Ui {
     if (target.dataset.card) {
       const index = Number(target.dataset.card)
       const card = battle.pile.hand[index]
-      if (!aimed(card.id)) {
+      if (CARDS[card.id].foe !== 'any') {
         aiming = null
         return act({ type: 'play', index, target: null })
       }
-      // A tap picks an aimed card; a second on it takes it back.
+      // A tap picks an Any card; a second on it takes it back.
       aiming = aiming === card ? null : card
       showHand(shown!)
     }

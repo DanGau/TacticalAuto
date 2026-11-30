@@ -40,8 +40,11 @@ test('Burn and Chill cards apply their stacks; Chill to CHILL_FREEZE Freezes; th
   plain(battle)
   play(battle, 'napalmGrenade', aliens[0].id)
   expect(aliens[0].burn).toBe(amount('napalmGrenade', 1, 'burn'))
+  aliens[0].cloaked = 1
   play(battle, 'cryoGrenade', aliens[1].id)
   play(battle, 'cryoGrenade', aliens[1].id)
+  Object.assign(aliens[0], { cloaked: 0, x: 11 })
+  aliens[1].cloaked = 1
   expect(aliens[1].chill).toBeGreaterThanOrEqual(CHILL_FREEZE)
   expect(aliens[1].frozen).toBe(true)
   const events = play(battle, 'cryoGrenade', aliens[0].id)

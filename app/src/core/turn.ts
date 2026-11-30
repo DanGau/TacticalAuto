@@ -6,8 +6,9 @@ import { PROP_BULK } from './terrain'
 import { fx } from './sources'
 import type { GameEvent } from './combat-event'
 import { blocked, distance, onGrid, walks } from './grid'
-import { enemiesOf, FIRE_TURNS, has, onTile, shootable } from './fighters'
+import { enemiesOf, FIRE_TURNS, has, nearest, onTile, shootable } from './fighters'
 import { behind, shoot } from './attack'
+import { FOES, pickFoes } from './foes'
 import { knockback } from './knockback'
 import { bestPath, goalOf, paths, walk } from './pathing'
 import { canShoot, lineOfSight, odds } from './sight'
@@ -106,7 +107,7 @@ const reachOf = (card: Card, hero: Unit) => (CARDS[card.id].range ?? hero.stats.
 /** Tiles the card moves the hero, none while it is rooted. */
 const stepsOf = (card: Card, hero: Unit) => (hero.rooted > 0 ? 0 : amount(card.id, card.level, 'move'))
 
-/** The aliens a card may be aimed at: revealed, and in reach from where the hero stands or can step to. */
+/** The aliens a card may be played at: of those revealed and in reach from where the hero stands or can step to, the one its condition picks, or each if the player picks. */
 export function targetsOf(battle: Battle, card: Card): Unit[] {
   const hero = heroOf(battle)
   if (!hero || !aimed(card.id)) return []
@@ -114,7 +115,12 @@ export function targetsOf(battle: Battle, card: Card): Unit[] {
   const aim = { ...hero, stats: { ...hero.stats, range: reachOf(card, hero) } }
   const steps = stepsOf(card, hero)
   const ends: Tile[] = steps > 0 ? [hero, ...paths(battle, hero, steps).flatMap((p) => p.slice(-1))] : [hero]
-  return aliens.filter((a) => ends.some((end) => shootable(battle, aim, end, a)))
+  const valid = aliens.filter((a) => ends.some((end) => shootable(battle, aim, end, a)))
+  const caught = (a: Unit) => {
+    const tiles = hitTiles(hero, card, a)
+    return aliens.filter((u) => u !== a && onTile(tiles, u)).length
+  }
+  return pickFoes(CARDS[card.id].foe!, valid, hero, caught)
 }
 
 /** Why the card at `index` of the hand cannot be played at `target`, or null if it can. */
@@ -124,10 +130,15 @@ export function whyNot(battle: Battle, index: number, target: number | null): st
   if (costOf(card) > battle.energy) return 'Not enough Energy.'
   if (!aimed(card.id)) return null
   const targets = targetsOf(battle, card)
-  if (targets.length === 0) return `No target in range ${reachOf(card, heroOf(battle)!)}.`
-  if (target === null) return 'Choose a target.'
-  return targets.some((t) => t.id === target) ? null : 'Out of range.'
+  const { only, tag } = FOES[CARDS[card.id].foe!]
+  if (targets.length === 0) return `No ${only ? `${tag} alien` : 'target'} in range ${reachOf(card, heroOf(battle)!)}.`
+  if (target === null) return CARDS[card.id].foe === 'any' ? 'Choose a target.' : null
+  return targets.some((t) => t.id === target) ? null : 'Not its target.'
 }
+
+/** The slots of the hand, from 1, of the playable cards that would hit alien `id`. */
+export const slotsAt = (battle: Battle, id: number): number[] =>
+  battle.pile.hand.flatMap((card, i) => (costOf(card) <= battle.energy && targetsOf(battle, card).some((t) => t.id === id) ? [i + 1] : []))
 
 /** Plays the card queued: pays for it, then does what it says, in its text's order. */
 export function resolve(battle: Battle): GameEvent[] {
@@ -135,6 +146,7 @@ export function resolve(battle: Battle): GameEvent[] {
   battle.queued = null
   const hero = heroOf(battle)
   const pile = battle.pile
+  const aimedAt = queued.target ?? targetsOf(battle, pile.hand[queued.index])[0]?.id
   const [card] = pile.hand.splice(queued.index, 1)
   battle.energy -= costOf(card)
   if (exhausts(card) || CARDS[card.id].type === 'power') pile.exhaust.push(card)
@@ -143,7 +155,7 @@ export function resolve(battle: Battle): GameEvent[] {
   if (!hero) return events
   const kind = CARDS[card.id]
   const n = (of: Parameters<typeof amount>[2]) => amount(card.id, card.level, of)
-  const target = battle.units.find((u) => u.id === queued.target)
+  const target = battle.units.find((u) => u.id === aimedAt)
   const src = { kind: 'card' as const, id: card.id }
   if (stepsOf(card, hero) > 0) step(battle, hero, card, target, events)
   const tiles = target ? hitTiles(hero, card, target) : []
@@ -266,10 +278,11 @@ function strike(battle: Battle, hero: Unit, target: Unit, damage: number, range:
   return events
 }
 
-/** The hero steps toward `target` to the nearest tile with a shot at it, or as near as it gets; with no target, to the tile with a shot at the most aliens, nearest where the hero would head on its own. */
-function step(battle: Battle, hero: Unit, card: Card, target: Unit | undefined, events: GameEvent[]): void {
+/** The hero steps toward `target` to the nearest tile with a shot at it, or as near as it gets; with no target, behind the nearest Marked alien for a Phantom, else to the tile with a shot at the most aliens, nearest where the hero would head on its own. */
+function step(battle: Battle, hero: Unit, card: Card, at: Unit | undefined, events: GameEvent[]): void {
   const aim = { ...hero, stats: { ...hero.stats, range: CARDS[card.id].damage ? reachOf(card, hero) : hero.stats.range } }
   const aliens = battle.units.filter((u) => u.side === 'alien' && u.revealed)
+  const target = at ?? (has(hero, 'phantom') ? nearest(aliens.filter((u) => u.mark > 0 && !u.cloaked), hero) : undefined)
   const harm = (end: Tile) => (onTile(battle.acid, end) || onTile(battle.fire, end) ? 1 : 0)
   const goal = target ? undefined : goalOf(battle, hero, enemiesOf(battle, hero))
   const path = bestPath(paths(battle, hero, stepsOf(card, hero)), hero, (end, steps) =>

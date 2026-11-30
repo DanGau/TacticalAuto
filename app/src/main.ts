@@ -96,7 +96,7 @@ function act(action: Action): Result {
 }
 
 const ui = createUi(act)
-// A tap on an alien on the board aims the card picked at it.
+// A tap on an alien on the board plays the card picked at it.
 view.canvas.addEventListener('click', (e) => {
   const id = view.unitAt(e.clientX, e.clientY)
   if (id !== null) ui.tap(id)

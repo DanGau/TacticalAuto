@@ -8,7 +8,7 @@ import { axes, DECAL_LIFT, picture, spot } from './camera'
 import { drawAcid } from './marks'
 import { ALIEN_LOOK, COLOR } from './palette'
 import { css } from './shapes'
-import { BADGE_UP, badgeBoard, badges, type Badge } from './badges'
+import { aimBadge, BADGE_UP, badgeBoard, badges, type Badge } from './badges'
 import { ACROSS } from './space'
 import type { Sprite, Stage } from './stage'
 
@@ -204,6 +204,6 @@ export function sync(s: Stage, run: Run, battle: Battle): void {
     place(s, sprite, { x: unit.x, y: unit.y })
     cloakLook(sprite, !!unit.cloaked)
     fade(sprite, 1)
-    sprite.drawHp(unit.hp, unit.armor, unit.temp, badges(unit, battle))
+    sprite.drawHp(unit.hp, unit.armor, unit.temp, [...aimBadge(battle, unit), ...badges(unit, battle)])
   }
 }
