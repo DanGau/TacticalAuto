@@ -6,10 +6,10 @@ import { PROP_BULK } from './terrain'
 import { fx } from './sources'
 import type { GameEvent } from './combat-event'
 import { blocked, distance, onGrid, walks } from './grid'
-import { FIRE_TURNS, has, onTile, shootable } from './fighters'
+import { enemiesOf, FIRE_TURNS, has, onTile, shootable } from './fighters'
 import { behind, shoot } from './attack'
 import { knockback } from './knockback'
-import { bestPath, paths, walk } from './pathing'
+import { bestPath, goalOf, paths, walk } from './pathing'
 import { canShoot, lineOfSight, odds } from './sight'
 import { chillUnit, kindle, markUnit, ride } from './stacks'
 import { moved, wound } from './wound'
@@ -106,13 +106,11 @@ const reachOf = (card: Card, hero: Unit) => (CARDS[card.id].range ?? hero.stats.
 /** Tiles the card moves the hero, none while it is rooted. */
 const stepsOf = (card: Card, hero: Unit) => (hero.rooted > 0 ? 0 : amount(card.id, card.level, 'move'))
 
-/** The aliens a card may be aimed at: revealed, and in reach from where the hero stands or can step to. A move alone may aim at any alien revealed. */
+/** The aliens a card may be aimed at: revealed, and in reach from where the hero stands or can step to. */
 export function targetsOf(battle: Battle, card: Card): Unit[] {
   const hero = heroOf(battle)
   if (!hero || !aimed(card.id)) return []
   const aliens = battle.units.filter((u) => u.side === 'alien' && u.revealed && u.hp > 0 && !u.cloaked)
-  const kind = CARDS[card.id]
-  if (kind.type === 'skill' && kind.move && !kind.damage && !kind.pull && !kind.stun) return aliens
   const aim = { ...hero, stats: { ...hero.stats, range: reachOf(card, hero) } }
   const steps = stepsOf(card, hero)
   const ends: Tile[] = steps > 0 ? [hero, ...paths(battle, hero, steps).flatMap((p) => p.slice(-1))] : [hero]
@@ -268,13 +266,14 @@ function strike(battle: Battle, hero: Unit, target: Unit, damage: number, range:
   return events
 }
 
-/** The hero steps toward `target` to the nearest tile with a shot at it, or as near as it gets; with no target, to the tile with a shot at the most aliens. */
+/** The hero steps toward `target` to the nearest tile with a shot at it, or as near as it gets; with no target, to the tile with a shot at the most aliens, nearest where the hero would head on its own. */
 function step(battle: Battle, hero: Unit, card: Card, target: Unit | undefined, events: GameEvent[]): void {
   const aim = { ...hero, stats: { ...hero.stats, range: CARDS[card.id].damage ? reachOf(card, hero) : hero.stats.range } }
   const aliens = battle.units.filter((u) => u.side === 'alien' && u.revealed)
   const harm = (end: Tile) => (onTile(battle.acid, end) || onTile(battle.fire, end) ? 1 : 0)
+  const goal = target ? undefined : goalOf(battle, hero, enemiesOf(battle, hero))
   const path = bestPath(paths(battle, hero, stepsOf(card, hero)), hero, (end, steps) =>
-    target ? [harm(end), shootable(battle, aim, end, target) ? 0 : 1, has(hero, 'phantom') && target.mark > 0 && !behind(end, target) ? 1 : 0, distance(end, target), steps] : [harm(end), -aliens.filter((a) => shootable(battle, aim, end, a)).length, steps],
+    target ? [harm(end), shootable(battle, aim, end, target) ? 0 : 1, has(hero, 'phantom') && target.mark > 0 && !behind(end, target) ? 1 : 0, distance(end, target), steps] : [harm(end), -aliens.filter((a) => shootable(battle, aim, end, a)).length, goal ? distance(end, goal) : 0, steps],
   )
   go(battle, hero, path, events)
 }

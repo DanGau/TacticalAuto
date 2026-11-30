@@ -1,7 +1,7 @@
 // The UI shell: renders the panel for the run's phase and turns clicks into actions.
 import { candidates, story, title } from './menu'
 import type { Action } from '../core/apply'
-import { current, nextStop } from '../core/run'
+import { nextStop } from '../core/run'
 import { type Run } from '../core/run-state'
 import { type Report } from '../core/run-state'
 import { makes } from '../core/hero'
@@ -17,7 +17,6 @@ import { missionOrder, THREATS } from '../core/objectives'
 import { button, describe, STOP_NAMES } from './html'
 import { aimed } from '../core/cards'
 import { DRAW, ENERGY, targetsOf } from '../core/turn'
-import { startDeck } from './card-face'
 import { handPanel } from './hand'
 import { ARENA_KINDS } from '../core/arena-kinds'
 import { QUANTITIES } from '../core/quantities'
@@ -90,8 +89,7 @@ export function createUi(act: (action: Action) => void): Ui {
   let choosing: Battle | null = null
   /** The aimed card of the hand the player picked, waiting for its target. */
   let aiming: Battle['pile']['hand'][number] | null = null
-  /** Whether the player has seen the starting deck and set out; and whether the shop's deck is open to remove a card. */
-  let dealt = false
+  /** Whether the shop's deck is open to remove a card. */
   let removing = false
   /** The report the player has continued past. */
   let seen: Report | null = null
@@ -152,7 +150,6 @@ export function createUi(act: (action: Action) => void): Ui {
       return overworld(run, tab, picked, armed, ware, removing)
     }
     phase = run.phase
-    if (!dealt && run.log.length === 0 && run.keys === 0 && run.stop === 0 && !current(run)) return startDeck(run)
     return report && seen !== report ? stopReport(run, report) : overworld(run, tab, picked)
   }
 
@@ -300,11 +297,13 @@ export function createUi(act: (action: Action) => void): Ui {
       land()
     }, FLIGHT_MS)
   }
-  /** Closes the open hero's dossier back into their card, and focuses it. */
-  function closeDossier(): void {
+  /** Closes the open hero's view back into their card, and focuses it. */
+  function closeRecruit(): void {
     const index = candidate
     const card = () => overlay.querySelector<HTMLElement>(`[data-candidate="${index}"]`)
     flying = true
+    // The globe slides back as the view shrinks.
+    overlay.querySelector('.picking')?.classList.remove('opened')
     collapse(overlay, card()?.getBoundingClientRect(), () => {
       flying = false
       candidate = null
@@ -313,7 +312,7 @@ export function createUi(act: (action: Action) => void): Ui {
     })
   }
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && candidate !== null && !flying && shown?.phase === 'select') closeDossier()
+    if (e.key === 'Escape' && candidate !== null && !flying && shown?.phase === 'select') closeRecruit()
   })
   // Arrow keys move a radio group's choice, as a radio group's do.
   overlay.addEventListener('keydown', (e) => {
@@ -342,7 +341,7 @@ export function createUi(act: (action: Action) => void): Ui {
       render(shown!)
       return expand(overlay, card)
     }
-    else if (target.dataset.back !== undefined) return closeDossier()
+    else if (target.dataset.back !== undefined) return closeRecruit()
     else if (target.dataset.deploy) {
       flying = true
       const index = Number(target.dataset.deploy)
@@ -359,7 +358,6 @@ export function createUi(act: (action: Action) => void): Ui {
       ware = target.dataset.ware ? Number(target.dataset.ware) : null
       armed = null
     }
-    else if (target.dataset.dealt !== undefined) dealt = true
     else if (target.dataset.remove !== undefined) {
       removing = target.dataset.remove === 'open'
       armed = null

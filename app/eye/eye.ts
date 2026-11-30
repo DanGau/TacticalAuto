@@ -124,6 +124,12 @@ const commands: Record<string, Command> = {
     if (!held) throw new Error(`expected ${expression}`)
     return held
   },
+  /** shows <js over `state` and `document`>: fails unless it holds, to check what the page shows. */
+  async shows(page, expression) {
+    const held = await page.evaluate((e) => new Function('state', 'document', `return ${e}`)(debug.snapshot(), document), expression)
+    if (!held) throw new Error(`${page.viewportSize()?.width}x${page.viewportSize()?.height}: expected ${expression}`)
+    return held
+  },
   /** step [n] */
   step: (page, n = '1') => page.evaluate((n) => debug.step(n), Number(n)),
   /** step-until <expression over `state`> [max beats] */

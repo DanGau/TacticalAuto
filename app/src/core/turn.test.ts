@@ -40,7 +40,7 @@ test('a turn begins with its Energy and a hand drawn; ending it discards the han
   expect(battle.pile.hand.length + battle.pile.draw.length + battle.pile.discard.length).toBe(run.deck.length)
 })
 
-test('an Attack with no target in range is unplayable and says why; a move card brings one in reach', () => {
+test('an Attack with no target in range is unplayable and says why; Advance takes no target and brings one in reach', () => {
   let seen = 0
   for (let seed = 1; seed <= 8; seed++) {
     const { run, battle } = turn(seed)
@@ -53,7 +53,8 @@ test('an Attack with no target in range is unplayable and says why; a move card 
     if (targetsOf(battle, battle.pile.hand[0]).length > 0) continue
     expect(whyNot(battle, 0, alien.id)).toBe(`No target in range ${hero.stats.range}.`)
     expect(apply(run, { type: 'play', index: 0, target: alien.id }).ok).toBe(false)
-    expect(apply(run, { type: 'play', index: 1, target: alien.id }).ok).toBe(true)
+    expect(targetsOf(battle, battle.pile.hand[1])).toEqual([])
+    expect(apply(run, { type: 'play', index: 1, target: null }).ok).toBe(true)
     stepBattle(battle)
     if (targetsOf(battle, battle.pile.hand[0]).length === 0) continue
     expect(distance(hero, alien)).toBeLessThanOrEqual(hero.stats.range)

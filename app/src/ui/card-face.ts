@@ -18,9 +18,9 @@ export function cardFace(run: Run, card: Card, { attrs, line, state = '' }: { at
   return attrs !== undefined ? `<button class="${cls}" ${attrs}>${inner}</button>` : `<div class="${cls}">${inner}</div>`
 }
 
-/** The deck as a grid of cards, each made a button by `attrs` when given. */
-export function deckGrid(run: Run, attrs?: (card: Card, index: number) => string | undefined): string {
-  return `<div class="deck">${run.deck.map((card, i) => cardFace(run, card, { attrs: attrs?.(card, i) })).join('')}</div>`
+/** `cards`, the run's deck unless given, as a grid of cards, each made a button by `attrs` when given. */
+export function deckGrid(run: Run, attrs?: (card: Card, index: number) => string | undefined, cards = run.deck): string {
+  return `<div class="deck">${cards.map((card, i) => cardFace(run, card, { attrs: attrs?.(card, i) })).join('')}</div>`
 }
 
 /** The deck viewer: how many cards, and the cards. */
@@ -28,6 +28,3 @@ export function deckView(run: Run): string {
   return `<h2>Deck · ${run.deck.length} cards</h2><p class="deck-rule">Each turn, draw ${DRAW} and gain ${ENERGY} Energy.</p>${deckGrid(run)}`
 }
 
-/** The deck the run starts with, shown once before setting out. */
-export const startDeck = (run: Run) =>
-  `<div class="gearswap cardpick"><h1>Your starting deck</h1><h2>Each turn, draw ${DRAW} and gain ${ENERGY} Energy. Win battles to add cards.</h2>${deckGrid(run)}<button class="decide confirm" data-dealt>Set out</button></div>`

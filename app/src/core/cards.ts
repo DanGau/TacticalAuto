@@ -266,10 +266,10 @@ export function amount(id: CardId, level: number, of: keyof Kind): number {
 export const costOf = (card: Card) => amount(card.id, card.level, 'cost')
 export const exhausts = (card: Card) => amount(card.id, card.level, 'exhaust') > 0
 
-/** Whether the card is aimed at an alien: it hurts, moves, marks or stuns one. A move alone is aimed too, toward its target. */
+/** Whether the card is aimed at an alien: it hurts, knocks, marks or stuns one. A move alone is not. */
 export const aimed = (id: CardId) => {
   const k = CARDS[id]
-  return deals(id) || !!(k.knock || k.pull || k.mark || k.stun || k.burn || k.chill || k.turret || k.fire || k.iceWall || (k.move && k.type === 'skill'))
+  return deals(id) || !!(k.knock || k.pull || k.mark || k.stun || k.burn || k.chill || k.turret || k.fire || k.iceWall)
 }
 
 /** Whether the card deals damage: its own, or as much as a stat or a stack says. */

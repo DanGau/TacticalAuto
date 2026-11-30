@@ -27,7 +27,7 @@ Over each engaged alien its intent shows, as in Slay the Spire: **Attack** with 
 ## Keywords
 
 - **Block** absorbs damage until the hero's next turn.
-- **Move** N: step up to N tiles. Toward the target if the card has one, else to the tile best placed for the hero's weapon.
+- **Move** N: step up to N tiles. Toward the target if the card has one, else to the tile with a shot at the most aliens, nearest where the hero heads on its own. A card that only moves takes no target and plays at once.
 - **Retreat** N: step up to N tiles away from the aliens, to the tile where their intents deal least.
 - **Aim** N: the next attack's first hit deals N more.
 - **Knockback** N, **Pull** N: drive the target away from the hero, or toward it. Into a wall, object or alien is an **Impact**; off a ledge or into a chasm is a fall.

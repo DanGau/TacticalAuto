@@ -37,7 +37,7 @@ const hurt = (id: CardId) => amount(id, 1, 'damage')
 
 test('Vanguard: once a card has moved the hero this turn, its hits deal VANGUARD_DAMAGE more', () => {
   const { battle, aliens } = setup(['assault'], [{ x: 14, y: 10 }])
-  play(battle, 'advance', aliens[0].id)
+  play(battle, 'advance')
   play(battle, 'pointBlank', aliens[0].id)
   expect(40 - aliens[0].hp).toBe(hurt('pointBlank') + VANGUARD_DAMAGE)
   const still = setup(['assault'])
@@ -51,7 +51,7 @@ test('Powerhouse: ending a turn unmoved, Block becomes Armor; moved, it stays Bl
   finish(battle)
   expect([hero.block, hero.armor]).toEqual([0, amount('defend', 1, 'block')])
   const moved = setup(['heavy'], [{ x: 14, y: 10 }])
-  play(moved.battle, 'advance', moved.aliens[0].id)
+  play(moved.battle, 'advance')
   play(moved.battle, 'defend')
   finish(moved.battle)
   expect(moved.hero.armor).toBe(0)
