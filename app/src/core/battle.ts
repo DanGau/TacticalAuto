@@ -354,6 +354,8 @@ export interface Battle {
   ending: boolean
   /** Burn, Chill and Mark the hero's on-hit riders have applied with the card under way. */
   riders: { burn: number; chill: number; mark: number }
+  /** The alien Deadeye's first hit this turn Marks once the card under way has displaced it. */
+  marking: number | null
   /** Tiles of fire, each with the alien turns it has left. */
   fire: { x: number; y: number; turns: number }[]
   /** Where civilians a harvester killed lie, to rise as husks on the next alien turn. */

@@ -57,6 +57,13 @@ test('Powerhouse: ending a turn unmoved, Block becomes Armor; moved, it stays Bl
   expect(moved.hero.armor).toBe(0)
 })
 
+test("Deadeye: the first hit's Mark lands after its card's Knockback, so it stays", () => {
+  const { battle, aliens } = setup(['sniper'], [{ x: 12, y: 10 }])
+  aliens[0].hp = 99
+  play(battle, 'concussive', aliens[0].id)
+  expect(aliens[0]).toMatchObject({ mark: DEADEYE_MARK, numb: 0 })
+})
+
 test('Deadeye: the first hit each turn Marks; Aim is kept past the turn, lost without the rule', () => {
   const { battle, hero, aliens } = setup(['sniper'])
   play(battle, 'pointBlank', aliens[0].id)

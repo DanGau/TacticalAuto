@@ -170,7 +170,7 @@ const CLASS_FIT: Record<ClassId, (k: (typeof CARDS)[CardId]) => number> = {
   support: (k) => (k.retreat || k.block ? 1 : 0),
   engineer: (k) => (k.area || k.line || k.turret || k.turrets ? 1.5 : 0),
   pyro: (k) => (amount(k, 'hits') > 1 || k.area ? 1 : 0) + (k.perBurn ? 1 : 0),
-  cryo: (k) => (k.knock || k.chill || k.perChill ? 1 : 0),
+  cryo: (k) => (k.chill || k.perChill ? 1 : 0),
   phantom: (k) => (k.mark || k.cloak || (k.move && k.type === 'skill') ? 1 : 0),
 }
 const amount = (k: (typeof CARDS)[CardId], of: 'hits') => (typeof k[of] === 'number' ? (k[of] as number) : ((k[of] as readonly number[] | undefined)?.[0] ?? 0))

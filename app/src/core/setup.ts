@@ -122,6 +122,7 @@ export function createBattle(seed: number, kind: TerrainKind, aliens: Alien[], r
     ending: false,
     opened: false,
     riders: { burn: 0, chill: 0, mark: 0 },
+    marking: null,
     husks: [],
     saved: 0,
     held: 0,

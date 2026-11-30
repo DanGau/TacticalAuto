@@ -5,8 +5,8 @@ import { type Battle, type Unit, CLOAK_DAMAGE, GUARD_MAX, CRIT_BONUS, CHILL_TURN
 import { freeTilesNear, blocked, crumble, wreck, onGrid, NEIGHBORS, distance } from './grid'
 import type { GameEvent, ShotEvent } from './combat-event'
 import { onTile, has, spend, shootable, nearest, enemiesOf, fireproof, BOUNTY_DAMAGE } from './fighters'
-import { armorCap, carryOverkill, displaced, WEAKEN_TURNS, empower, highCrit, kindle, markUnit, ride, scaledDamage, spendStacks, stackDamage, struck } from './stacks'
-import { DEADEYE_MARK, PHANTOM_CAP, PHANTOM_FACTOR, PYRO_BURN, VANGUARD_DAMAGE } from './classes'
+import { armorCap, carryOverkill, displaced, WEAKEN_TURNS, empower, highCrit, kindle, ride, scaledDamage, spendStacks, stackDamage, struck } from './stacks'
+import { PHANTOM_CAP, PHANTOM_FACTOR, PYRO_BURN, VANGUARD_DAMAGE } from './classes'
 import { land, mend, wound } from './wound'
 import { shoveOff, knockback, knocksInto, pushesOff } from './knockback'
 import { SLAM_DAMAGE } from './wound'
@@ -173,7 +173,7 @@ export function shoot(battle: Battle, unit: Unit, granted?: Effect, only?: Unit,
     }
   }
   if (enemy.hp <= 0 && when(true, 'chain', 1)) battle.energy++
-  if (enemy.hp > 0 && damage > 0 && !battle.opened && unit.side === 'human' && when(true, 'sniper', 1)) markUnit(enemy, DEADEYE_MARK)
+  if (enemy.hp > 0 && damage > 0 && !battle.opened && unit.side === 'human' && when(true, 'sniper', 1)) battle.marking = enemy.id
   if (unit.side === 'human' && damage > 0) battle.opened = true
   if (enemy.hp > 0 && damage > 0 && when(true, 'pyro', 1)) ride(battle, enemy, 'burn', PYRO_BURN, events)
   if (enemy.hp > 0 && (when(true, 'tracer', 1) || when(crit, 'exploit', 1))) ride(battle, enemy, 'mark', 1, events)

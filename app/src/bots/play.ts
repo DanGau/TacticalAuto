@@ -1,6 +1,6 @@
 // Playing a battle's cards: each bot's choice of the next card and target, or ending the turn.
 import type { Action } from '../core/apply'
-import type { Battle, Unit } from '../core/battle'
+import { CHILL_SLIDE, type Battle, type Unit } from '../core/battle'
 import { aimed, amount, CARDS, costOf, deals, type Card } from '../core/cards'
 import { cardDamage, heroOf, hitTiles, retreatPath, targetsOf, threatAt } from '../core/turn'
 import { BEACON_BLOCK, CRYO_KNOCK, PHANTOM_CAP, PHANTOM_FACTOR, RIDER_CAP, TURRET_DAMAGE, VANGUARD_DAMAGE } from '../core/classes'
@@ -67,9 +67,11 @@ function worth(battle: Battle, card: Card, target: Unit | undefined, keen: boole
     if (k.stun && !target.boss) value += keen ? threatOf(battle, target.id) : 1
     if (!keen && n('damage') > 0) value += 2 / Math.max(1, left)
     value += 0.4 * (n('burn') + n('chill') + n('mark') + n('knock') + n('pull'))
+    // Displacing it cancels its Mark or Freeze, short of the bridge.
+    if ((n('knock') > 0 || n('pull') > 0) && dealt < left) value -= (has(hero, 'lockOn') ? 0 : 2 * target.mark) + (target.frozen && !has(hero, 'shatter') ? 3 : 0)
     // Knockback that leaves the target alive drives it out of reach of the hand's other attacks.
     if (n('knock') > 0 && dealt < left) {
-      const far = distance(target, hero) + n('knock') + (has(hero, 'cryo') && target.chill > 0 ? CRYO_KNOCK : 0)
+      const far = distance(target, hero) + n('knock') + (target.chill > 0 ? CHILL_SLIDE + (has(hero, 'cryo') ? CRYO_KNOCK : 0) : 0)
       const lost = battle.pile.hand.filter((c) => c !== card && deals(c.id) && !CARDS[c.id].move && (CARDS[c.id].range ?? hero.stats.range) < far).length
       value -= 0.3 * n('knock') * lost
     }

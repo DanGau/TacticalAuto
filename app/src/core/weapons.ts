@@ -13,14 +13,14 @@ export interface Weapon {
 const weapons = {
   rifle: { name: 'Rifle', stats: {} },
   sniper: { name: 'Sniper Rifle', stats: { range: 3, crit: 0.1, move: -1 }, stance: 'standoff' },
-  shotgun: { name: 'Shotgun', stats: { range: -1 }, stance: 'rush' },
+  shotgun: { name: 'Shotgun', stats: { range: -1, armor: 1 }, stance: 'rush' },
   smg: { name: 'SMG', stats: { range: -1, move: 1 } },
   lmg: { name: 'Machine Gun', stats: { range: 1, move: -1 } },
   pistols: { name: 'Twin Pistols', stats: { move: 1 } },
-  hammer: { name: 'Hammer', stats: { move: 2, strength: 2 }, melee: true, stance: 'rush' },
-  sword: { name: 'Sword', stats: { crit: 0.1, move: 2 }, melee: true, stance: 'rush' },
+  hammer: { name: 'Hammer', stats: { move: 2, strength: 2, armor: 1 }, melee: true, stance: 'rush' },
+  sword: { name: 'Sword', stats: { crit: 0.1, move: 2, armor: 1 }, melee: true, stance: 'rush' },
   shield: { name: 'Shield', stats: { armor: 2, move: 1 }, melee: true, stance: 'rush' },
-  fists: { name: 'Fists', stats: { move: 2, strength: 2 }, melee: true, stance: 'rush' },
+  fists: { name: 'Fists', stats: { move: 2, strength: 2, armor: 1 }, melee: true, stance: 'rush' },
 } satisfies Record<string, Weapon>
 
 export type WeaponId = keyof typeof weapons

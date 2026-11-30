@@ -59,7 +59,7 @@ Shared enablers: Hot Loads (per hit), Bipod (Aim), Lure (Area, Displace).
 | Cryo | **Chilled** aliens take **Knockback** 1 more. **Impact** on water with Chill: **Freeze**. | Frost Ray, Flash Freeze, Cryo Coil, Shatter Charge, Cold Snap (Chill 3, then deal 2 per Chill) | Frost Snare, Ice Wall (Chill 2; ice wall behind the target) |
 | Phantom | Hits from behind on a **Marked** alien deal the card's damage 2×, at most 10 more. | Backstab, Cloak, Lock-On Beacon, Mark the Prey (Mark 2, range 6) | Shadow Step, Cloak |
 
-An alien faces the way it last walked; driven, it turns away from the hero. A hit out of **Cloak** counts as from behind. A Phantom's move toward a Marked alien ends behind it.
+An alien faces the way it last walked; driven, it turns away from the hero. A hit out of **Cloak** counts as from behind. A Phantom's move toward a Marked alien ends behind it. Deadeye's Mark lands after its card's Knockback.
 
 ## Matrix
 

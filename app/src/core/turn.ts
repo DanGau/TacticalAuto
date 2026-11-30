@@ -1,7 +1,7 @@
 // The hero's turn: Energy, drawing, playing a card and what it does, ending the turn; and each alien's intent.
 import { BASE_STATS, CHRONO_EVERY, GRID, isSoldier, PSI_RANGE, SPIT_DAMAGE, BURST_DAMAGE, MIGHT_MAX, type Battle, type Tile, type Unit } from './battle'
 import { aimed, amount, CARDS, costOf, deals, exhausts, type Card } from './cards'
-import { BEACON_BLOCK, POWERHOUSE_ARMOR, TURRET_MAX } from './classes'
+import { BEACON_BLOCK, DEADEYE_MARK, POWERHOUSE_ARMOR, TURRET_MAX } from './classes'
 import { PROP_BULK } from './terrain'
 import { fx } from './sources'
 import type { GameEvent } from './combat-event'
@@ -185,6 +185,9 @@ export function resolve(battle: Battle): GameEvent[] {
   if (target && target.hp > 0 && n('knock') > 0) knockback(battle, hero, target, events, 1, n('knock'))
   if (target && target.hp > 0 && n('pull') > 0) knockback(battle, hero, target, events, -1, n('pull'), 0, 'tether')
   if (target && kind.iceWall) iceWall(battle, hero, target, events)
+  const marked = battle.units.find((u) => u.id === battle.marking)
+  if (marked) markUnit(marked, DEADEYE_MARK)
+  battle.marking = null
   battle.actor = null
   if (n('retreat') > 0 && hero.rooted === 0) retreat(battle, hero, n('retreat'), events)
   if (kind.from !== 'block') hero.block = (hero.block ?? 0) + n('block')

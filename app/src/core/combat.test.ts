@@ -46,7 +46,7 @@ test('a round: the aliens move, then the hero, the battle waits for the player, 
           acted.add(first.id)
         }
       }
-      if (after.stage === 'move' && before.stage === 'enemy') acted.clear()
+      if (before.stage === 'enemy' && after.stage !== 'enemy') acted.clear()
       if (before.stage === 'move' && before.turn === 'human' && after.phase === 'battle') expect(after.stage).toBe('play')
       for (const e of events) if (e.type === 'shot' && before.stage !== 'play') expect(before.units.find((u) => u.id === e.id)?.side).not.toBe('human')
     })
