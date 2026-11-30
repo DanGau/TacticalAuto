@@ -31,6 +31,9 @@ const { values } = parseArgs({
     floor: { type: 'boolean', default: false },
     /** Print the cross report: the strategic bot playing every weapon and class cell on the same seeds. */
     cross: { type: 'boolean', default: false },
+    /** Cross report cells limited to these weapons and classes, comma-separated. */
+    weapons: { type: 'string', default: '' },
+    classes: { type: 'string', default: '' },
     json: { type: 'boolean', default: false },
     /** Most sim processes at once; by default one fewer than the cores. */
     workers: { type: 'string' },
@@ -44,7 +47,9 @@ const doctrines = values.doctrine.split(',').filter(Boolean) as DoctrineId[]
 for (const id of doctrines) if (!(id in DOCTRINES)) throw new Error(`unknown doctrine "${id}"; choose from ${Object.keys(DOCTRINES).join(', ')}`)
 
 if (values.cross) {
-  console.log(formatCross(await playAll(['strategic'], runs, start, { doctrines, threads, loadouts: CELLS })))
+  const only = (asked: string, id: string) => !asked || asked.split(',').includes(id)
+  const cells = Object.fromEntries(Object.entries(CELLS).filter(([, l]) => only(values.weapons, l.hero!.weapon!) && only(values.classes, l.hero!.cls!)))
+  console.log(formatCross(await playAll(['strategic'], runs, start, { doctrines, threads, loadouts: cells })))
 } else if (values.power || values.loadouts) {
   const asked = values.loadouts.split(',').filter(Boolean)
   const names = asked.length ? [...new Set(['none', ...asked.flatMap((n) => n.split('+').flatMap((id, i, ids) => [id, ids.slice(0, i + 1).join('+')])), ...asked])] : SINGLES

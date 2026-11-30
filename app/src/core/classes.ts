@@ -21,6 +21,8 @@ export const RIDER_CAP = 3
 export const CRYO_KNOCK = 1
 /** What Phantom's hits from behind on a Marked alien multiply the card's damage by. */
 export const PHANTOM_FACTOR = 2
+/** The most damage more Phantom's rule adds to a hit. */
+export const PHANTOM_CAP = 10
 
 /** A hero's calling: its movement, a way of positioning, and a rule always on. */
 export interface SoldierClass extends Flow {
@@ -83,7 +85,7 @@ const classes = {
     name: 'Phantom',
     stats: { move: 1, jump: 3 },
     stance: 'rush',
-    rule: `Hits from behind on a Marked alien deal the card's damage ×${PHANTOM_FACTOR}.`,
+    rule: `Hits from behind on a Marked alien deal the card's damage ×${PHANTOM_FACTOR}, at most ${PHANTOM_CAP} more.`,
     reads: ['mark'],
   },
 } satisfies Record<string, SoldierClass>

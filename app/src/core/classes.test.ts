@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { arena } from './arena'
 import { BRIDGE_FACTOR, CHILL_SLIDE, GRID, THERMAL_FACTOR, type Battle, type Effect } from './battle'
 import { amount, type CardId } from './cards'
-import { BEACON_BLOCK, BEACON_HEAL, CRYO_KNOCK, DEADEYE_MARK, PHANTOM_FACTOR, RIDER_CAP, TURRET_DAMAGE, VANGUARD_DAMAGE } from './classes'
+import { BEACON_BLOCK, BEACON_HEAL, CRYO_KNOCK, DEADEYE_MARK, PHANTOM_CAP, PHANTOM_FACTOR, RIDER_CAP, TURRET_DAMAGE, VANGUARD_DAMAGE } from './classes'
 import { stepBattle } from './combat'
 import type { GameEvent } from './combat-event'
 import { endTurn, resolve, retreatPath, whyNot } from './turn'
@@ -135,6 +135,21 @@ test("Phantom: a hit from behind on a Marked alien deals the card's damage PHANT
   const front = hurt('pointBlank') + TUNING.markDamage
   expect(dealt(-1)).toBe(front)
   expect(dealt(1)).toBe(front + (PHANTOM_FACTOR - 1) * hurt('pointBlank'))
+  const { battle, aliens } = setup(['phantom'])
+  Object.assign(aliens[0], { hp: 99, mark: 1, facing: { x: 1, y: 0 } })
+  play(battle, 'haymaker', aliens[0].id)
+  expect(99 - aliens[0].hp).toBe(hurt('haymaker') + TUNING.markDamage + PHANTOM_CAP)
+})
+
+test('Phantom: a move toward a Marked alien ends behind it; toward an unmarked one, in front', () => {
+  const end = (mark: number) => {
+    const { battle, hero, aliens } = setup(['phantom'], [{ x: 12, y: 10 }])
+    Object.assign(aliens[0], { mark, facing: { x: -1, y: 0 } })
+    play(battle, 'rush', aliens[0].id)
+    return hero.x - aliens[0].x
+  }
+  expect(end(1)).toBeGreaterThan(0)
+  expect(end(0)).toBeLessThan(0)
 })
 
 test('Knocked back, an alien turns away from the hero', () => {

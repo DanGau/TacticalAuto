@@ -6,7 +6,7 @@ import { freeTilesNear, blocked, crumble, wreck, onGrid, NEIGHBORS, distance } f
 import type { GameEvent, ShotEvent } from './combat-event'
 import { onTile, has, spend, shootable, nearest, enemiesOf, fireproof, BOUNTY_DAMAGE } from './fighters'
 import { armorCap, carryOverkill, displaced, WEAKEN_TURNS, empower, highCrit, kindle, markUnit, ride, scaledDamage, spendStacks, stackDamage, struck } from './stacks'
-import { DEADEYE_MARK, PHANTOM_FACTOR, PYRO_BURN, VANGUARD_DAMAGE } from './classes'
+import { DEADEYE_MARK, PHANTOM_CAP, PHANTOM_FACTOR, PYRO_BURN, VANGUARD_DAMAGE } from './classes'
 import { land, mend, wound } from './wound'
 import { shoveOff, knockback, knocksInto, pushesOff } from './knockback'
 import { SLAM_DAMAGE } from './wound'
@@ -122,7 +122,7 @@ export function shoot(battle: Battle, unit: Unit, granted?: Effect, only?: Unit,
     when(enemy.shifted, 'stagger', STAGGER_DAMAGE) +
     when(enemy.boss, 'bounty', BOUNTY_DAMAGE) +
     when(unit.stepped, 'assault', VANGUARD_DAMAGE) +
-    when(enemy.mark > 0 && (unseen || behind(unit, enemy)), 'phantom', (PHANTOM_FACTOR - 1) * base) +
+    when(enemy.mark > 0 && (unseen || behind(unit, enemy)), 'phantom', Math.min(PHANTOM_CAP, (PHANTOM_FACTOR - 1) * base)) +
     stackDamage(unit, used) +
     spendStacks(battle, unit, enemy, used, events) +
     fury(battle, unit, enemy)

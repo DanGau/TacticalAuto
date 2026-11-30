@@ -11,7 +11,7 @@ import { health, makes, reads, soldierStats } from '../core/hero'
 import { RELICS, type RelicId } from '../core/relics'
 import { CANCELS, cancelling, type Cancel, type Flow } from '../core/quantities'
 import { CARDS, type CardId } from '../core/cards'
-import { bridging, starterSize, UPGRADED } from '../core/deck'
+import { bridging, poolOf, starterSize, UPGRADED } from '../core/deck'
 import { bestPlay } from './play'
 import type { Bot } from './bots'
 import { EXAMS } from '../core/exams'
@@ -115,7 +115,7 @@ function reward(run: Run): Action {
   }
   const open = run.deck.flatMap((c, i) => (c.level < UPGRADED ? [i] : []))
   if (heroHealth(run) < REST || open.length === 0) return { type: 'upgrade', index: null }
-  return { type: 'upgrade', index: open.reduce((b, i) => (cardWorth(run, run.deck[i].id) > cardWorth(run, run.deck[b].id) ? i : b)) }
+  return { type: 'upgrade', index: open.reduce((b, i) => (cardWorth(run, run.deck[i].id, true) > cardWorth(run, run.deck[b].id, true) ? i : b)) }
 }
 
 /** Classes by how many runs a hero of each wins, on the same seeds. */
@@ -135,8 +135,32 @@ const REST = 0.75
 
 const RARITY_WORTH = { basic: 0.5, common: 1, rare: 2, epic: 3 }
 
-/** What card `id` is worth in the deck, wherever it is drawn: its rarity and what it adds to the combos. */
-export const cardWorth = (run: Run, id: CardId) => RARITY_WORTH[CARDS[id].rarity] + 0.5 * comboWorth(run, CARDS[id]) + (run.hero.cls ? 0.5 * CLASS_FIT[run.hero.cls](CARDS[id]) : 0) + (bridging(run, id) ? BRIDGE_WORTH : 0)
+/** What card `id` is worth in the deck, wherever it is drawn, `held` if it is in it already: its rarity and what it adds to the combos. */
+export const cardWorth = (run: Run, id: CardId, held = false) =>
+  RARITY_WORTH[CARDS[id].rarity] + 0.5 * comboWorth(run, CARDS[id]) + (run.hero.cls ? 0.5 * CLASS_FIT[run.hero.cls](CARDS[id]) : 0) + (bridging(run, id) ? BRIDGE_WORTH : 0) + PUNCH * punch(id) + need(run, id) - copies(run, id, held)
+
+/** Damage a card deals for its Energy, hits and area counted. */
+const punch = (id: CardId) => {
+  const k = CARDS[id]
+  const hits = Math.max(1, amount(k, 'hits'))
+  const each = typeof k.damage === 'number' ? k.damage : (k.damage?.[0] ?? 0)
+  return (each * hits * (k.area || k.line ? 1.5 : 1)) / ((typeof k.cost === 'number' ? k.cost : k.cost[0]) + 1)
+}
+const PUNCH = 0.15
+
+/** Each copy held makes another worth less; a Power lending an effect held already lends nothing more. */
+const copies = (run: Run, id: CardId, held: boolean) => (run.deck.filter((c) => c.id === id).length - (held ? 1 : 0)) * (CARDS[id].lends ? 10 : 0.5)
+
+/** Riders need delivery and delivery riders: a weapon or class card is worth more the fewer of its pool the deck holds against the other's. */
+function need(run: Run, id: CardId): number {
+  const pool = poolOf(run, id)
+  if (pool === 'neutral') return 0
+  const found = run.deck.filter((c) => CARDS[c.id].rarity !== 'basic').map((c) => poolOf(run, c.id))
+  const same = found.filter((p) => p === pool).length
+  const other = found.filter((p) => p !== pool && p !== 'neutral').length
+  return (NEED * (other - same)) / (same + other + 2)
+}
+const NEED = 2
 
 /** What a card is worth more to each class's rule: what the rule rides on or rewards. */
 const CLASS_FIT: Record<ClassId, (k: (typeof CARDS)[CardId]) => number> = {
@@ -155,7 +179,7 @@ const amount = (k: (typeof CARDS)[CardId], of: 'hits') => (typeof k[of] === 'num
 const BRIDGE_WORTH = 2
 
 /** The deck's cards' mean worth. */
-const deckWorth = (run: Run) => run.deck.reduce((sum, c) => sum + cardWorth(run, c.id), 0) / Math.max(1, run.deck.length)
+const deckWorth = (run: Run) => run.deck.reduce((sum, c) => sum + cardWorth(run, c.id, true), 0) / Math.max(1, run.deck.length)
 
 /** Whether adding card `id` lifts the deck: worth more than the deck's mean by LEAN, so a lean deck stays lean. */
 const lifts = (run: Run, id: CardId) => cardWorth(run, id) > deckWorth(run) + LEAN
@@ -164,8 +188,8 @@ const LEAN = 0.5
 /** The deck's weakest card, by index, if it is worth less than the mean by LEAN and the deck holds more than its start. */
 function weakestCard(run: Run): number | null {
   if (run.deck.length <= starterSize(run.hero.cls, run.hero.gear?.weapon) - 2) return null
-  const worst = run.deck.reduce((w, c, i) => (cardWorth(run, c.id) < cardWorth(run, run.deck[w].id) ? i : w), 0)
-  return cardWorth(run, run.deck[worst].id) < deckWorth(run) - LEAN ? worst : null
+  const worst = run.deck.reduce((w, c, i) => (cardWorth(run, c.id, true) < cardWorth(run, run.deck[w].id, true) ? i : w), 0)
+  return cardWorth(run, run.deck[worst].id, true) < deckWorth(run) - LEAN ? worst : null
 }
 
 

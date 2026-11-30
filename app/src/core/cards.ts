@@ -98,15 +98,15 @@ const cards = {
   // The weapons' Strikes and the cards of their starter decks.
   burst: strike('Burst Fire', [2, 3], undefined, { hits: 2 }),
   aimedShot: strike('Aimed Shot', [12, 16], undefined, { cost: 2, marked: [4, 6] }),
-  buckshot: strike('Buckshot', [5, 7], undefined, { knock: 1, makes: ['moved', 'impact'] }),
+  buckshot: strike('Buckshot', [6, 8], undefined, { knock: 1, makes: ['moved', 'impact'] }),
   spray: strike('Spray', 1, undefined, { hits: [4, 6], makes: ['shots'] }),
   suppress: strike('Suppressing Fire', [1, 2], undefined, { hits: 3, makes: ['shots'] }),
   twinShot: strike('Twin Shot', [2, 3], undefined, { hits: 2, makes: ['shots'] }),
   hammerBlow: strike('Hammer Blow', [6, 8], undefined, { area: 1 }),
   slash: strike('Slash', [7, 10]),
   shieldBash: strike('Shield Bash', 0, undefined, { block: [3, 4], from: 'block' }),
-  jab: strike('Jab', [3, 4], undefined, { hits: 2, knock: 1, makes: ['shots', 'moved'] }),
-  defend: { name: 'Defend', type: 'skill', rarity: 'basic', cost: 1, block: [5, 8] },
+  jab: strike('Jab', [4, 5], undefined, { hits: 2, makes: ['shots'] }),
+  defend: { name: 'Defend', type: 'skill', rarity: 'basic', cost: 1, block: [7, 10] },
   advance: { name: 'Advance', type: 'skill', rarity: 'basic', cost: 0, move: [3, 4] },
   fallBack: { name: 'Fall Back', type: 'skill', rarity: 'basic', cost: 0, retreat: [3, 4] },
   steadyAim: { name: 'Steady Aim', type: 'skill', rarity: 'basic', cost: 1, aim: [5, 8], retain: true },
@@ -242,14 +242,14 @@ export const STRIKES: Record<WeaponId, CardId> = { rifle: 'burst', sniper: 'aime
 export const STARTERS: Record<WeaponId, Partial<Record<CardId, number>>> = {
   rifle: { burst: 5, fallBack: 2, advance: 2 },
   sniper: { aimedShot: 4, steadyAim: 2, fallBack: 2, advance: 1 },
-  shotgun: { buckshot: 5, advance: 3, fallBack: 1 },
+  shotgun: { buckshot: 5, advance: 2, fallBack: 2 },
   smg: { spray: 5, advance: 2, fallBack: 2 },
   lmg: { suppress: 5, fallBack: 2, steadyAim: 1, advance: 1 },
   pistols: { twinShot: 4, fallBack: 3, advance: 2 },
   hammer: { hammerBlow: 4, defend: 3, advance: 2 },
   sword: { slash: 4, defend: 2, advance: 3 },
-  shield: { shieldBash: 4, defend: 4, advance: 1 },
-  fists: { jab: 4, defend: 2, advance: 3 },
+  shield: { shieldBash: 4, defend: 3, advance: 2 },
+  fists: { jab: 4, defend: 3, advance: 2 },
 }
 
 /** Each class's signature card. */

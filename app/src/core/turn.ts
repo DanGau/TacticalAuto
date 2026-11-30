@@ -7,7 +7,7 @@ import { fx } from './sources'
 import type { GameEvent } from './combat-event'
 import { blocked, distance, onGrid, walks } from './grid'
 import { FIRE_TURNS, has, onTile, shootable } from './fighters'
-import { shoot } from './attack'
+import { behind, shoot } from './attack'
 import { knockback } from './knockback'
 import { bestPath, paths, walk } from './pathing'
 import { canShoot, lineOfSight, odds } from './sight'
@@ -271,7 +271,7 @@ function step(battle: Battle, hero: Unit, card: Card, target: Unit | undefined, 
   const aliens = battle.units.filter((u) => u.side === 'alien' && u.revealed)
   const harm = (end: Tile) => (onTile(battle.acid, end) || onTile(battle.fire, end) ? 1 : 0)
   const path = bestPath(paths(battle, hero, stepsOf(card, hero)), hero, (end, steps) =>
-    target ? [harm(end), shootable(battle, aim, end, target) ? 0 : 1, distance(end, target), steps] : [harm(end), -aliens.filter((a) => shootable(battle, aim, end, a)).length, steps],
+    target ? [harm(end), shootable(battle, aim, end, target) ? 0 : 1, has(hero, 'phantom') && target.mark > 0 && !behind(end, target) ? 1 : 0, distance(end, target), steps] : [harm(end), -aliens.filter((a) => shootable(battle, aim, end, a)).length, steps],
   )
   go(battle, hero, path, events)
 }

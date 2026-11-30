@@ -3,9 +3,10 @@ import type { Action } from '../core/apply'
 import type { Battle, Unit } from '../core/battle'
 import { aimed, amount, CARDS, costOf, deals, type Card } from '../core/cards'
 import { cardDamage, heroOf, hitTiles, retreatPath, targetsOf, threatAt } from '../core/turn'
-import { BEACON_BLOCK, PHANTOM_FACTOR, RIDER_CAP, TURRET_DAMAGE, VANGUARD_DAMAGE } from '../core/classes'
+import { BEACON_BLOCK, CRYO_KNOCK, PHANTOM_CAP, PHANTOM_FACTOR, RIDER_CAP, TURRET_DAMAGE, VANGUARD_DAMAGE } from '../core/classes'
 import { has } from '../core/fighters'
 import { behind } from '../core/attack'
+import { distance } from '../core/grid'
 import { randomInt } from '../core/rng'
 
 /** Every play open now: each card of the hand at each target it may take, or none if it takes none. */
@@ -53,7 +54,7 @@ function worth(battle: Battle, card: Card, target: Unit | undefined, keen: boole
   if (target) {
     const hits = Math.max(1, n('hits'))
     const each = cardDamage(hero, card, target)
-    const rule = (has(hero, 'assault') && hero.stepped ? VANGUARD_DAMAGE : 0) + (has(hero, 'phantom') && target.mark > 0 && (hero.cloaked || behind(hero, target)) ? (PHANTOM_FACTOR - 1) * each : 0)
+    const rule = (has(hero, 'assault') && hero.stepped ? VANGUARD_DAMAGE : 0) + (has(hero, 'phantom') && target.mark > 0 && (hero.cloaked || behind(hero, target)) ? Math.min(PHANTOM_CAP, (PHANTOM_FACTOR - 1) * each) : 0)
     const dealt = deals(card.id) ? (each + rule + hero.might + Math.max(0, hero.stats.damage - 3)) * hits + hero.aim + (target.mark > 0 ? n('marked') : 0) + n('perBurn') * target.burn : 0
     const left = target.hp + target.armor
     value += 0.5 * Math.min(dealt, left)
@@ -66,6 +67,12 @@ function worth(battle: Battle, card: Card, target: Unit | undefined, keen: boole
     if (k.stun && !target.boss) value += keen ? threatOf(battle, target.id) : 1
     if (!keen && n('damage') > 0) value += 2 / Math.max(1, left)
     value += 0.4 * (n('burn') + n('chill') + n('mark') + n('knock') + n('pull'))
+    // Knockback that leaves the target alive drives it out of reach of the hand's other attacks.
+    if (n('knock') > 0 && dealt < left) {
+      const far = distance(target, hero) + n('knock') + (has(hero, 'cryo') && target.chill > 0 ? CRYO_KNOCK : 0)
+      const lost = battle.pile.hand.filter((c) => c !== card && deals(c.id) && !CARDS[c.id].move && (CARDS[c.id].range ?? hero.stats.range) < far).length
+      value -= 0.3 * n('knock') * lost
+    }
   }
   const block = k.from === 'block' ? 0 : n('block') + (k.cloak ? coming : 0)
   value += keen ? Math.min(block, coming) + 0.1 * block : coming > 0 ? 0.8 * block : 0.1 * block

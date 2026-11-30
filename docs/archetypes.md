@@ -57,9 +57,9 @@ Shared enablers: Hot Loads (per hit), Bipod (Aim), Lure (Area, Displace).
 | Gadgeteer | Each tile an area attack hits gets a **Turret**: end of turn, deal 2 to the alien on it; at most 8. | Drone Strike, Shock Coil | Designator (Turrets on the target's tile and adjacent), Turret Drop (Turrets under the 2 nearest aliens), Overclock |
 | Pyro | On hit, apply **Burn** 1. At most 3 per card. | Fireball, Flame Jet, Napalm Sprayer, Ignite (**Consume** Burn, deal 3 per stack) | Spore Rounds, Firebreak (fire on the target's tile and adjacent) |
 | Cryo | **Chilled** aliens take **Knockback** 1 more. **Impact** on water with Chill: **Freeze**. | Frost Ray, Flash Freeze, Cryo Coil, Shatter Charge, Cold Snap (Chill 3, then deal 2 per Chill) | Frost Snare, Ice Wall (Chill 2; ice wall behind the target) |
-| Phantom | Hits from behind on a **Marked** alien deal 2×. | Backstab, Cloak, Lock-On Beacon, Mark the Prey (Mark 2, range 6) | Shadow Step, Cloak |
+| Phantom | Hits from behind on a **Marked** alien deal the card's damage 2×, at most 10 more. | Backstab, Cloak, Lock-On Beacon, Mark the Prey (Mark 2, range 6) | Shadow Step, Cloak |
 
-An alien faces the way it last walked; driven, it turns away from the hero. A hit out of **Cloak** counts as from behind.
+An alien faces the way it last walked; driven, it turns away from the hero. A hit out of **Cloak** counts as from behind. A Phantom's move toward a Marked alien ends behind it.
 
 ## Matrix
 
