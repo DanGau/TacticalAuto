@@ -46,9 +46,9 @@ export function installDefs(keepClear: (host: HTMLElement) => Box[]): void {
   let mouse: { x: number; y: number } | null = null
 
   const hostAt = (x: number, y: number) => {
-    const host = document.elementFromPoint(x, y)?.closest<HTMLElement>(HOSTS)
-    return host?.querySelector('.defs') ? host : null
+    return document.elementFromPoint(x, y)?.closest<HTMLElement>(HOSTS) ?? null
   }
+  const defined = (host: HTMLElement) => host.querySelector('.defs') !== null
   const hide = () => {
     shown = null
     panel.hidden = true
@@ -81,7 +81,7 @@ export function installDefs(keepClear: (host: HTMLElement) => Box[]): void {
   /** Shows what is under the mouse. */
   const follow = () => {
     const host = mouse && hostAt(mouse.x, mouse.y)
-    if (!host) hide()
+    if (!host || !defined(host)) hide()
     else if (host !== shown) show(host)
   }
 
@@ -114,7 +114,7 @@ export function installDefs(keepClear: (host: HTMLElement) => Box[]): void {
       const host = hostAt(from.x, from.y)
       if (!host) return
       held = true
-      show(host)
+      if (defined(host)) show(host)
     }, HOLD_MS)
   }, true)
   addEventListener('pointermove', (e) => {

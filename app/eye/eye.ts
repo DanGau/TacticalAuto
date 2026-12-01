@@ -220,6 +220,7 @@ const commands: Record<string, Command> = {
     const size = `${page.viewportSize()?.width}x${page.viewportSize()?.height}`
     const count = await page.locator(selector).count()
     if (count === 0) throw new Error(`${size}: nothing matches ${selector}`)
+    if ((await page.locator(selector).filter({ has: page.locator('.defs') }).count()) === 0) throw new Error(`${size}: no ${selector} has definitions`)
     const cdp = await page.context().newCDPSession(page)
     const state = () => page.evaluate(() => JSON.stringify(debug.snapshot()) + [...document.querySelectorAll('#panel, #hand')].map((e) => e.textContent).join() + document.querySelectorAll('.on, .armed, .keep, [data-on]').length)
     for (let i = 0; i < count; i++) {
@@ -242,6 +243,7 @@ const commands: Record<string, Command> = {
         ([selector, i]) => {
           const host = document.querySelectorAll(selector)[Number(i)]
           const panel = document.getElementById('defs')!
+          if (!host.querySelector('.defs')) return panel.hidden ? null : 'defines what needs no definition'
           if (panel.hidden) return 'shows no definitions'
           const p = panel.getBoundingClientRect()
           if (p.left < 0 || p.top < 0 || p.right > innerWidth + 1 || p.bottom > innerHeight + 1) return `runs off the screen: ${JSON.stringify(p)}`

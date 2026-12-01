@@ -6,7 +6,7 @@ Game text reads like a Slay the Spire card [1] [2] [3] [4] [5] [6]: short, keywo
 
 1. **Trigger tags.** A trigger opens with a short tag: "**On Hit**,", "On **Kill**,", "On **Crit**,", "On landing,", "Impact:", "Start of turn:", "Start of battle:", "**When Hit**:", "At half HP or less:".
 2. **Target tags.** A card that hits an alien opens with whom, from `core/foes.ts`: "**Nearest**:", "**Highest HP**:", "**Any**:".
-3. **Keywords.** A mechanic is a keyword in `core/keywords.ts`. Text marks it up, `[Knockback] 2`, in one spelling; it shows gold, and a panel defines it. The text names it and never explains it. Damage, HP, heal, draw, cost, range, hits and adjacent stay plain words.
+3. **Keywords.** A mechanic is a keyword in `core/keywords.ts`. Text marks it up, `[Knockback] 2`, in one spelling; it shows gold, and a panel defines it unless the word says it all (**Nearest**, **Energy**). The text names it and never explains it. Damage, HP, heal, draw, cost, range, hits and adjacent stay plain words.
 4. **Numbers with keywords.** A gained or applied amount comes before ("Gain 5 **Block**"), a keyword's own N after ("**Move** 3").
 5. **Place.** **Retain** opens the text; **Exhaust** ends it.
 6. **Words.** "Adjacent", not "beside". "×" for multipliers. Drop "you" and "your" where clear.

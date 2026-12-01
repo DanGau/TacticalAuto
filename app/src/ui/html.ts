@@ -145,7 +145,7 @@ export const rich = (text: string, held: Quantity[] = []) =>
     return `<b class="kwi${q && held.includes(q) ? " held" : ""}">${word}</b>`;
   });
 
-/** A description, each keyword highlighted; and, hidden for defs.ts to show, the definition of each it names and of each cancellation it is part of. */
+/** A description, each keyword highlighted; and, hidden for defs.ts to show, the definition of each it names that has one and of each cancellation it is part of. */
 export function describe(text: string, flow: Flow & { bridge?: Cancel } = {}, held: Quantity[] = []): string {
   // One span, so a flex card keeps the sentence on one line.
   return `<span>${rich(text, held)}</span>${definitions(text, flow)}`;
@@ -155,8 +155,9 @@ export function describe(text: string, flow: Flow & { bridge?: Cancel } = {}, he
 export function definitions(text: string, flow: Flow & { bridge?: Cancel } = {}): string {
   const bridged = flow.bridge && CANCELS[flow.bridge].name;
   const names = new Set([...keywordsIn(text), ...cancelsOf(flow).map((id) => CANCELS[id].name)]);
-  const defs = [...names].map((name) => {
+  const defs = [...names].flatMap((name) => {
     const { icon, text } = KEYWORDS[name];
+    if (!text) return [];
     return `<span class="def"><b class="kwi">${icon ? `${icon} ` : ""}${name}</b>${rich(text)}${name === bridged ? " This turns it into a payoff." : ""}</span>`;
   });
   return defs.length > 0 ? `<span class="defs" hidden>${defs.join("")}</span>` : "";

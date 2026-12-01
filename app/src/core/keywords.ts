@@ -10,7 +10,8 @@ import { AIM_MAX } from './turn'
 
 export interface Keyword {
   icon?: string
-  text: string
+  /** Its definition; none for a word that says all it means. */
+  text?: string
   /** The other words text names it with. */
   forms?: readonly string[]
 }
@@ -24,7 +25,7 @@ const TERMS: Record<string, Keyword> = {
   Numb: { text: `Until its next turn, takes no [Burn], [Chill] or [Mark], and ${NUMB_SOAK} less damage per hit.` },
   Weak: { text: `Deals ${100 * WEAK_SHARE}% less damage, at least ${SUPPRESS_DAMAGE} less, for ${WEAKEN_TURNS} turns.` },
   Panic: { text: 'You gain no [Energy] next turn.' },
-  Surprise: { text: 'Skips the first turn.' },
+  Surprise: {},
   Cloak: { text: `Cannot be seen or targeted for ${CLOAK_TURNS} turns. Your next hit deals ${CLOAK_DAMAGE} more damage, ignores [Armor] and ends Cloak.`, forms: ['Cloaked'] },
   Might: { icon: '⚔️', text: `Each hit deals 1 more damage per Might this battle. Max ${MIGHT_MAX}.` },
   Block: { icon: '🛡️', text: 'Absorbs damage until your next turn.' },
@@ -35,25 +36,25 @@ const TERMS: Record<string, Keyword> = {
   Move: { text: 'Step up to N tiles: toward the target, else to the tile with the most aliens in reach.', forms: ['Moved'] },
   Retreat: { text: 'Step up to N tiles away from the aliens, to where their [Intents] deal you least.' },
   Knockback: { text: 'Push the target N tiles away. Stopped by something: [Impact]. Off a ledge or edge: [Fall].' },
-  Pull: { text: 'Drag the target up to N tiles toward you.' },
+  Pull: {},
   Fall: { text: `Off a ledge higher than its jump: ${FALL_DAMAGE} damage per level. Over an edge: a boss or you take ${EDGE_DAMAGE}, others die. Ignores [Armor].`, forms: ['Falls'] },
   Behind: { text: 'The side an alien faces away from: it faces where it last walked, or away from you once [Displaced].' },
   // Whom a card hits.
-  Nearest: { text: 'Hits the nearest alien in range and sight.' },
-  Farthest: { text: 'Hits the farthest alien in range and sight.' },
-  'Lowest HP': { text: 'Hits the alien with the lowest HP in range and sight.' },
-  'Highest HP': { text: 'Hits the alien with the highest HP in range and sight.' },
+  Nearest: {},
+  Farthest: {},
+  'Lowest HP': {},
+  'Highest HP': {},
   'Most Adjacent': { text: "Hits the alien with the most others in the card's [Area]." },
-  Any: { text: 'Pick any alien in range and sight.' },
+  Any: {},
   Area: { text: 'Also hits aliens within N tiles of the target, without [Aim], [Crit] or [On Hit] effects but Pyro\'s.' },
   Line: { text: 'Also hits aliens on the next tiles in line, N tiles in all, without [Aim], [Crit] or [On Hit] effects but Pyro\'s.' },
   // Cards.
-  Energy: { icon: '⚡', text: 'Spent to play cards. Refills each turn.' },
+  Energy: { icon: '⚡' },
   Exhaust: { text: 'Removed from the battle once played.' },
   Retain: { text: 'Not discarded at end of turn.' },
   Consume: { text: 'Remove all of a stack.' },
-  'On Hit': { text: "Each time a hit lands on its target." },
-  Intent: { text: 'What an alien will do on its turn, shown over it.', forms: ['Intents'] },
+  'On Hit': {},
+  Intent: { forms: ['Intents'] },
   Turret: { text: `End of turn: deal ${TURRET_DAMAGE} damage to the alien on its tile. Max ${TURRET_MAX}.`, forms: ['Turrets'] },
   // The ground.
   'Ice Wall': { text: 'Stands on the free tile past the target. Bars the way, as [Water] does.' },

@@ -35,7 +35,7 @@ const effects: [string, string][] = [
   ...Object.values(CHALLENGES).map((c): [string, string] => [c.name, c.test]),
   ...Object.values(TWISTS).map((t): [string, string] => [t.name, t.text]),
   ...Object.values(EXAMS).map((e): [string, string] => [e.name, e.text]),
-  ...Object.entries(KEYWORDS).map(([name, k]): [string, string] => [name, k.text]),
+  ...Object.entries(KEYWORDS).flatMap(([name, k]): [string, string][] => (k.text ? [[name, k.text]] : [])),
   ...Object.values(ALIENS).map((a): [string, string] => [a.name, a.text]),
   ...Object.values(ARENA_KINDS).map((k): [string, string] => [k.name, k.text]),
   ...Object.values(THREATS).map((text): [string, string] => ['Threat', text]),
@@ -141,11 +141,11 @@ test("a card's text names every mechanic its effect carries, at each level", () 
   expect(bad).toEqual([])
 })
 
-test('a description shows no markup, highlights each keyword, and defines each it names', () => {
+test('a description shows no markup, highlights each keyword, and defines each it names that has a definition', () => {
   for (const [name, text] of effects) {
     const [rich, defs = ''] = describe(text).split('<span class="defs"')
     expect(rich + defs, name).not.toMatch(/[[\]]/)
-    for (const k of keywordsIn(text)) expect(defs, `${name}: ${k}`).toMatch(new RegExp(`<b class="kwi">[^<]*${k}</b>`))
+    for (const k of keywordsIn(text)) expect(new RegExp(`class="def"><b class="kwi">([^<]* )?${k}</b>`).test(defs), `${name}: ${k}`).toBe(!!KEYWORDS[k].text)
     expect([...rich.matchAll(/<b class="kwi">/g)], name).toHaveLength([...text.matchAll(/\[/g)].length)
   }
 })
