@@ -35,6 +35,10 @@
       #hand .say { flex: 1; color: #ffd166; font-size: 13px; text-align: center; }
       #hand .end { padding: 10px 16px; font-weight: bold; font-size: 16px; color: #10141c; background: #6fe08c; border: 0; border-radius: 8px; cursor: pointer; }
       #hand .end:disabled { opacity: 0.4; cursor: default; }
+      #hand .targets:empty { display: none; }
+      #hand .target.on { background: #ff5a5a; color: #10141c; }
+      #hand .tcard { touch-action: none; }
+      #hand .tcard.dragged { z-index: 1; opacity: 0.5; pointer-events: none; transition: none; }
       #hand .targets { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 6px; }
       #hand .target { padding: 8px 12px; border: 2px solid #ff5a5a; border-radius: 8px; background: #2a1518; color: #ffd0d0; font-weight: bold; cursor: pointer; }
       #hand .cards { display: flex; gap: 6px; justify-content: center; }

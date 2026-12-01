@@ -18,9 +18,15 @@ With an alien in the fight, the hero walks toward the nearest tile from which it
 
 Over each engaged alien its intent shows, as in Slay the Spire: **Attack** with the damage it would deal and its target, **Panic** or **Hatch** for a power, or **Move** when it has no shot. Intents read the board as it stands and change as cards move the hero or the aliens. An alien whose target is out of its reach when its turn comes does not attack. So a card that moves the hero out of reach, or knocks an alien away, answers an intent as Block does.
 
+## Playing a card
+
+A click or tap picks a card up; the same again, a click on the board, or dragging the card there plays it. Escape, a right-click, the hand's empty space or another card puts it down. An **Any** card previews the alien pointed at, or tapped once, and plays on the next.
+
+Picked up, or under the mouse, a card previews on the board what playing it does: ghosts where units end, the HP, Block, Armor, stacks and Energy after, kills, intents answered, tiles changed. `core/preview.ts` plays it on copies of the battle, so every rule is in it. It tells what happens without a lucky roll, and marks with 💥 what one may add. It knows nothing of an unseen alien but its glow, nor of the draw pile's order.
+
 ## Card types
 
-- **Target.** A card that hits an alien opens with whom it hits ("**Highest HP**: Deal 12 damage."), and plays at once on that alien, the nearest of equals. Only those in range and line of sight count. Conditions are assigned in `core/cards.ts`: shotguns hit the nearest, snipers the highest HP or farthest, executes the lowest HP, areas where most aliens are caught. **Marked** and **Burning** need one. **Any**, on rare cards only, lets the player pick. Before it is played, each card names its target, and each alien shows the hand slots that would hit it (⌖ 1 3).
+- **Target.** A card that hits an alien opens with whom it hits ("**Highest HP**: Deal 12 damage."), and hits that alien, the nearest of equals. Only those in range and line of sight count. Conditions are assigned in `core/cards.ts`: shotguns hit the nearest, snipers the highest HP or farthest, executes the lowest HP, areas where most aliens are caught. **Marked** and **Burning** need one. **Any**, on rare cards only, lets the player pick. Before it is played, each card names its target, and each alien shows the hand slots that would hit it (⌖ 1 3).
 - **Attack.** Deals damage to an alien. It needs a target in range and line of sight from where the hero stands. With none, the card is greyed and says why ("No target in range 1."). A card with **Move** reaches a target within its move plus its range, stepping first.
 - **Skill.** Block, moves, draw, Energy, healing and the like.
 - **Power.** Lasts the battle. Most lend a gear or relic effect to every attack, so the quantities below come from Powers.

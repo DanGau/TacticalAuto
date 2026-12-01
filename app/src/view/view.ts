@@ -1,12 +1,12 @@
 // The battle view the UI drives: showing a run's battle, framing it, the intro's shots, and the player's camera.
-import { BLAST_RADIUS, type Battle } from '../core/battle'
+import { BLAST_RADIUS, isSoldier, type Battle } from '../core/battle'
 import type { GameEvent } from '../core/combat-event'
 import { srcOf } from '../core/sources'
 import { overlaps, STAGGER } from '../core/pace'
 import type { Run } from '../core/run-state'
 import type { Frame } from '../ui/briefing'
 import { drawTerrain } from './board'
-import { aim, axes, bestTurn, clamped, framing, picture, setHeights, settled, setRinged, spot, WIDTH, type Camera } from './camera'
+import { aim, axes, bestTurn, clamped, closest, FIT, framing, HEIGHT, panned, picture, setHeights, settled, setRinged, spot, WIDTH, type Camera } from './camera'
 import { installControls } from './controls'
 import { callout, chest, effectCallout, shotCallout, sourceCallout, tagText } from './effects'
 import { drawFog, drawMarks } from './marks'
@@ -14,13 +14,24 @@ import { COLOR, SOURCE } from './palette'
 import { play, team } from './play'
 import { ACROSS, TILE_H, TILE_W, YAW } from './space'
 import { remove, sync } from './sprites'
-import { Stage } from './stage'
+import { CAMERA_MS, Stage } from './stage'
 import { empty } from './shapes'
+import type { Preview } from '../core/preview'
+import { foresee, previewed, tilesOf, type Ghost } from './preview'
 
 /** Screen pixels the landing panel takes from the bottom of the canvas. */
 const PANEL = 230
 /** Screen pixels kept clear around what is in play, which sits in the middle of the screen above the panel. */
 const WHOLE_MARGIN = PANEL - 20
+
+/** Picture pixels kept about what a lifted card touches, screen pixels it is raised for the boards over heads, and how near the screen's edge it may stand. */
+const FOCUS = { x: 180, y: 170 }
+const FOCUS_UP = 60
+const EDGE = 50
+/** The share of the zoom it would get at which the camera is near enough to leave be. */
+const NEAR_ENOUGH = 0.8
+/** How much closer than the fight is framed the camera comes to it. */
+const NEARER = 1.6
 
 export interface View {
   canvas: HTMLCanvasElement
@@ -47,6 +58,12 @@ export interface View {
   unitAt(x: number, y: number): number | null
   /** Where a unit drawn shows in the window, if it is. */
   placeOf(id: number): { x: number; y: number } | null
+  /** Shows over the battle what a card would do; null takes it away. */
+  preview(of: Preview | null): void
+  /** Brings what a lifted card's preview shows, or the aliens an Any card may take, in view above the bottom `panel` pixels of the screen, if it is not; null puts the camera back. */
+  focus(on: { preview: Preview } | { ids: number[] } | null, panel?: number): void
+  /** The preview shown, and where each ghost of it stands in the window. */
+  previewed(): { preview: Preview; ghosts: Ghost[] } | null
 }
 
 export async function createView(): Promise<View> {
@@ -109,6 +126,35 @@ export async function createView(): Promise<View> {
     return clamped({ ...c, x: c.x + right.x * aside, z: c.z + right.z * aside })
   }
 
+  /** Where the camera was before a card was lifted. */
+  let before: Camera | null = null
+
+  function focus(on: { preview: Preview } | { ids: number[] } | null, panel = 0): void {
+    const battle = s.shown
+    if (!battle || performance.now() < s.held) return
+    const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : CAMERA_MS
+    if (!on) {
+      if (before) void s.follow(before, ms, undefined, team(battle))
+      before = null
+      return
+    }
+    const tiles = 'preview' in on ? tilesOf(battle, on.preview) : battle.units.filter((u) => isSoldier(u) || on.ids.includes(u.id))
+    const yaw = settled(s.camera.yaw)
+    const screen = Math.min(innerWidth / WIDTH, innerHeight / HEIGHT)
+    const at = tiles.map((t) => picture(spot(t.x, t.y), yaw))
+    const span = (v: number[]) => Math.max(...v) - Math.min(...v)
+    const fit = Math.min(innerWidth / screen / (span(at.map((p) => p.x)) + FOCUS.x), (innerHeight - panel) / screen / (span(at.map((p) => p.y)) + FOCUS.y))
+    const zoom = Math.max(FIT, Math.min(closest() * NEARER, fit))
+    const clear = tiles.every((t) => {
+      const p = s.onScreen(spot(t.x, t.y))
+      return p.x > EDGE && p.x < innerWidth - EDGE && p.y > EDGE * 2 && p.y < innerHeight - panel - EDGE / 2
+    })
+    if (clear && s.camera.zoom >= zoom * NEAR_ENOUGH) return
+    before ??= s.camera
+    const to = panned({ ...framing(tiles, yaw), zoom }, 0, -(panel - FOCUS_UP) / 2, zoom * screen)
+    void s.follow(to, ms, undefined, tiles)
+  }
+
   const keys = installControls(s, home, (yaw) => s.shown?.phase === 'deploy' && (deployTurn = yaw))
 
   s.resize()
@@ -116,6 +162,9 @@ export async function createView(): Promise<View> {
     canvas,
     unitAt: (x, y) => s.unitAt(x, y),
     placeOf: (id) => s.placeOf(id),
+    preview: (of) => foresee(s, of),
+    focus,
+    previewed: () => previewed(s),
     turn(yaw) {
       if (yaw !== undefined) deployTurn = yaw
       return turnOf()
@@ -141,6 +190,7 @@ export async function createView(): Promise<View> {
     settle: () => attacks,
     async show(run, events, animate) {
       const { fx, sprites } = s
+      before = null
       keys(run.phase === 'battle' && !!run.battle)
       fx.clear()
       const battle = run.battle

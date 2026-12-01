@@ -11,20 +11,23 @@ import { COLOR } from './palette'
 export interface Badge {
   text: string
   color: number
+  /** Struck through: what will not be. */
+  struck?: boolean
+  /** Filled with its colour, to stand out. */
+  loud?: boolean
 }
 
 export const BURN = 0xff7a1a
 export const CHILL = 0x7fd6ff
-const MIGHT = 0xe8433a
-const MARK = 0xd36bff
-const COUNT = 0xb8c0cc
+export const MIGHT = 0xe8433a
+export const MARK = 0xd36bff
+export const COUNT = 0xb8c0cc
 
-const AIM = 0xffd84d
-const INTENT = 0xff5a5a
+export const AIM = 0xffd84d
+export const INTENT = 0xff5a5a
 
 /** What an alien's intent reads as over it: the damage it means to deal and to whom, a power by name, a move, or nothing while stunned. */
-function intentOf(battle: Battle, unit: Unit): Badge | null {
-  const intent = battle.intents.find((i) => i.id === unit.id)
+export function intentBadge(battle: Battle, unit: Unit, intent = battle.intents.find((i) => i.id === unit.id)): Badge | null {
   if (!intent) return null
   if (intent.kind === 'attack') return { text: `⚔ ${intent.damage}${battle.units.find((u) => u.id === intent.target)?.civilian ? ' civ' : ''}`, color: INTENT }
   if (intent.kind === 'ability') return { text: unit.kind === 'psion' ? '✦ Panic' : '✦ Hatch', color: MARK }
@@ -35,7 +38,7 @@ function intentOf(battle: Battle, unit: Unit): Badge | null {
 /** What `unit` has built this battle, as badges, its intent or Block first in `battle`; none for a unit with nothing. */
 export function badges(unit: Unit, battle?: Battle): Badge[] {
   const out: Badge[] = []
-  const intent = battle && intentOf(battle, unit)
+  const intent = battle && intentBadge(battle, unit)
   if (intent) out.push(intent)
   if (unit.block) out.push({ text: `🛡${unit.block}`, color: CHILL })
   if (unit.burn > 0) out.push({ text: `🔥${unit.burn}`, color: BURN })
@@ -56,10 +59,11 @@ export function aimBadge(battle: Battle, unit: Unit): Badge[] {
   return slots.length > 0 ? [{ text: `⌖ ${slots.join(' ')}`, color: AIM }] : []
 }
 
-/** Screen pixels a pill stands high, the gap between pills, and the board's size, which holds two rows. */
+/** Screen pixels a pill stands high, the gap between pills, the rows a board holds, and its size. */
 const PILL = 19
 const GAP = 3
-const BOARD = { wide: 150, high: 2 * PILL + GAP }
+const ROWS = 4
+const BOARD = { wide: 150, high: ROWS * PILL + (ROWS - 1) * GAP }
 const RES = 2
 
 /** How high over a unit's feet its badges sit, in picture pixels at a soldier's size. */
@@ -68,9 +72,14 @@ export const BADGE_UP = 64
 /** A unit's badges as a board over its head that keeps its size on screen however far the camera stands. */
 export interface BadgeBoard {
   board: Billboard
-  redraw(marks: Badge[]): void
+  /** Draws `marks` in at most `most` rows. */
+  redraw(marks: Badge[], most?: number): void
   /** Sizes it for a camera of `fov` degrees, each frame, as the camera zooms. */
   fit(fov: number): void
+  /** Raises it `px` screen pixels from its place. */
+  lift(px: number): void
+  /** The screen pixels its pills take, up from its foot. */
+  size: { w: number; h: number }
   dispose(): void
 }
 
@@ -83,14 +92,17 @@ export function badgeBoard(): BadgeBoard {
   const board = new Billboard(new SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false }))
   board.center.set(0.5, 0)
   board.renderOrder = 5
+  const size = { w: 0, h: 0 }
   return {
     board,
+    size,
+    lift: (px) => void board.center.setY(-px / BOARD.high),
     fit(fov) {
       // Without size attenuation a billboard's scale is in units of the view at distance 1.
       const perUnit = innerHeight / (2 * Math.tan((fov * Math.PI) / 360))
       board.scale.set(BOARD.wide / perUnit, BOARD.high / perUnit, 1)
     },
-    redraw(marks) {
+    redraw(marks, most = 2) {
       g.setTransform(RES, 0, 0, RES, 0, 0)
       g.clearRect(0, 0, BOARD.wide, BOARD.high)
       g.font = 'bold 14px sans-serif'
@@ -103,20 +115,30 @@ export function badgeBoard(): BadgeBoard {
         if (row && row.reduce((sum, j) => sum + widths[j] + GAP, w) <= BOARD.wide) row.push(i)
         else rows.push([i])
       })
+      const kept = rows.slice(0, most)
+      const wide = (row: number[]) => row.reduce((sum, j) => sum + widths[j], GAP * (row.length - 1))
+      Object.assign(size, { w: Math.max(0, ...kept.map(wide)), h: kept.length * (PILL + GAP) })
       // The first row sits lowest, by the unit's head.
-      rows.slice(0, 2).forEach((row, r) => {
-        let x = (BOARD.wide - row.reduce((sum, j) => sum + widths[j], 0) - GAP * (row.length - 1)) / 2
+      kept.forEach((row, r) => {
+        let x = (BOARD.wide - wide(row)) / 2
         const y = BOARD.high - (r + 1) * PILL - r * GAP
         for (const j of row) {
-          g.fillStyle = 'rgba(16, 20, 28, 0.88)'
+          const { text, color, struck, loud } = marks[j]
+          g.fillStyle = loud ? css(color) : 'rgba(16, 20, 28, 0.88)'
           g.beginPath()
           g.roundRect(x, y, widths[j], PILL, 5)
           g.fill()
-          g.strokeStyle = css(marks[j].color)
+          g.strokeStyle = css(color)
           g.lineWidth = 1.5
           g.stroke()
-          g.fillStyle = css(marks[j].color)
-          g.fillText(marks[j].text, x + widths[j] / 2, y + PILL / 2 + 1)
+          g.fillStyle = loud ? '#10141c' : css(color)
+          g.fillText(text, x + widths[j] / 2, y + PILL / 2 + 1)
+          if (struck) {
+            g.fillStyle = 'rgba(16, 20, 28, 0.45)'
+            g.fillRect(x, y, widths[j], PILL)
+            g.fillStyle = '#fff'
+            g.fillRect(x + 2, y + PILL / 2, widths[j] - 4, 1.5)
+          }
           x += widths[j] + GAP
         }
       })

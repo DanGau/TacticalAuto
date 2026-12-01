@@ -287,6 +287,8 @@ export interface Arena {
 
 export interface Battle {
   rng: number
+  /** Only on a preview's copy: decides each chance in place of a roll. */
+  fate?: (chance: number) => boolean
   goal: Goal
   /** What about the ground or weather changes this battle, if anything. */
   twist: Twist | null

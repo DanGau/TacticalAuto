@@ -16,9 +16,9 @@ import { type Battle, CHRONO_EVERY } from '../core/battle'
 import { HOLD_ROUNDS } from '../core/goals'
 import { missionOrder, THREATS } from '../core/objectives'
 import { button, describe, rich, STOP_NAMES } from './html'
-import { CARDS } from '../core/cards'
-import { DRAW, ENERGY, targetsOf } from '../core/turn'
-import { handPanel } from './hand'
+import { DRAW, ENERGY } from '../core/turn'
+import type { View } from '../view/view'
+import { createHand } from './pick'
 import { ARENA_KINDS } from '../core/arena-kinds'
 import { plain } from '../core/keywords'
 import { QUANTITIES } from '../core/quantities'
@@ -37,8 +37,6 @@ const FLIGHT_MS = 1100
 export interface Ui {
   /** Shows `run` in the status line and the panel. */
   update(run: Run): void
-  /** The player tapped the unit `id` on the board: the target of the card picked, if it can be. */
-  tap(id: number): void
 }
 
 function status(run: Run): string {
@@ -84,8 +82,8 @@ function foes(battle: Battle, armed: string | null): string {
   return `<div class="foes">${picks.map((p) => pickCard(p, armed)).join('')}</div>${open ? open.detail : ''}`
 }
 
-/** Turns clicks into actions and hands them to `act`; `at` is where a unit shows on the screen. */
-export function createUi(act: (action: Action) => void, at: (id: number) => { x: number; y: number } | null): Ui {
+/** Turns clicks into actions and hands them to `act`; `view` is the board they are read on. */
+export function createUi(act: (action: Action) => void, view: View): Ui {
   const statusLine = document.getElementById('status')!
   const overlay = document.getElementById('panel')!
   installTips(overlay)
@@ -94,13 +92,12 @@ export function createUi(act: (action: Action) => void, at: (id: number) => { x:
   // A hand card's definitions hide neither the units on the board nor the buttons over the hand.
   installDefs((host) => {
     if (!host.dataset.card || !shown?.battle) return []
-    const spots = shown.battle.units.filter((u) => u.revealed).map((u) => at(u.id))
-    const bodies = spots.filter((p) => p !== null).map(({ x, y }) => ({ left: x - BODY, right: x + BODY, top: y - 2 * BODY, bottom: y + BODY }))
+    const spots = shown.battle.units.filter((u) => u.revealed).map((u) => view.placeOf(u.id))
+    const bodies = [...spots, ...(view.previewed()?.ghosts ?? [])].filter((p) => p !== null).map(({ x, y }) => ({ left: x - BODY, right: x + BODY, top: y - 2 * BODY, bottom: y + BODY }))
     return [...bodies, ...[...handEl.querySelectorAll('.targets, .hbar')].map((e) => e.getBoundingClientRect())]
   })
+  const showHand = createHand(handEl, view, act)
   let choosing: Battle | null = null
-  /** The Any card of the hand the player picked, waiting for its target. */
-  let aiming: Battle['pile']['hand'][number] | null = null
   /** Whether the shop's deck is open to remove a card. */
   let removing = false
   /** The report the player has continued past. */
@@ -201,47 +198,6 @@ export function createUi(act: (action: Action) => void, at: (id: number) => { x:
     }
     dropPanel.innerHTML = drop(run, battle, armed)
   }
-
-  function showHand(run: Run): void {
-    const battle = run.phase === 'battle' && run.battle?.phase === 'battle' ? run.battle : null
-    handEl.hidden = !battle
-    if (!battle) return
-    const at = aiming ? battle.pile.hand.indexOf(aiming) : -1
-    if (at < 0 || battle.stage !== 'play') aiming = null
-    handEl.innerHTML = handPanel(run, battle, aiming ? at : null)
-  }
-
-  /** Plays the aiming card at `target`. */
-  function playAt(target: number): void {
-    const battle = shown?.battle
-    if (!battle || !aiming) return
-    const index = battle.pile.hand.indexOf(aiming)
-    if (!targetsOf(battle, aiming).some((u) => u.id === target)) return
-    aiming = null
-    act({ type: 'play', index, target })
-  }
-
-  handEl.addEventListener('click', (e) => {
-    const target = (e.target as HTMLElement).closest('button')
-    const battle = shown?.battle
-    if (!target || target.disabled || target.ariaDisabled === 'true' || !battle) return
-    if (target.dataset.end !== undefined) {
-      aiming = null
-      return act({ type: 'endTurn' })
-    }
-    if (target.dataset.target) return playAt(Number(target.dataset.target))
-    if (target.dataset.card) {
-      const index = Number(target.dataset.card)
-      const card = battle.pile.hand[index]
-      if (CARDS[card.id].foe !== 'any') {
-        aiming = null
-        return act({ type: 'play', index, target: null })
-      }
-      // A tap picks an Any card; a second on it takes it back.
-      aiming = aiming === card ? null : card
-      showHand(shown!)
-    }
-  })
 
   dropPanel.addEventListener('click', (e) => {
     const target = (e.target as HTMLElement).closest('button')
@@ -421,6 +377,5 @@ export function createUi(act: (action: Action) => void, at: (id: number) => { x:
       showDrop(run)
       showHand(run)
     },
-    tap: (id) => playAt(id),
   }
 }

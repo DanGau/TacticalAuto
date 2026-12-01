@@ -18,6 +18,8 @@ export interface Sprite {
   shadow: Mesh
   /** Its badges over its head, the same size on any screen. */
   marks: BadgeBoard
+  /** Draws the unit alone, on a picture's canvas. */
+  figure(g: CanvasRenderingContext2D): void
   /** Redraws the picture with the given health, armor and temp HP. */
   drawHp(hp: number, armor: number, temp?: number, badges?: Badge[]): void
   /** The health, armor and temp HP last drawn. */
@@ -51,7 +53,7 @@ export const CAMERA_MS = 350
 /** How fast animations play against real time: below 1 slows the battle so it reads. */
 export const PLAYBACK = 0.8
 /** World units a unit's picture stands toward the camera from its feet, so the ground it stands on never cuts it. */
-const STANDOFF = 0.6
+export const STANDOFF = 0.6
 /** Picture pixels a sprite's body stands above its feet. */
 const BODY_LIFT = 18
 /** How long a roof or wall takes to fade out of the way or back. */
@@ -83,6 +85,8 @@ export class Stage {
   readonly fog = new Group()
   readonly lurk = new Group()
   readonly units = new Group()
+  /** What the card in hand would do, drawn over the rest. */
+  readonly preview = new Group()
   /** The holographic fences round the zones in play, by what and where each is, so one already standing stays up. */
   readonly fences = new Group()
   standing = new Map<string, ReturnType<typeof fence>>()
@@ -118,7 +122,7 @@ export class Stage {
   held = 0
 
   /** Each rendered frame's work for a tween under way, given the milliseconds since the last frame. */
-  private readonly ticks = new Set<(ms: number) => void>()
+  readonly ticks = new Set<(ms: number) => void>()
 
   constructor() {
     this.renderer.outputColorSpace = LinearSRGBColorSpace
@@ -127,7 +131,7 @@ export class Stage {
     for (const c of [this.canvas, this.overlay]) Object.assign(c.style, { position: 'fixed', left: '0', top: '0' })
     this.overlay.style.pointerEvents = 'none'
     document.body.prepend(this.overlay)
-    this.scene.add(this.chasm, this.terrain, this.zones, this.fences, this.acid, this.fog, this.lurk, this.units)
+    this.scene.add(this.chasm, this.terrain, this.zones, this.fences, this.acid, this.fog, this.lurk, this.units, this.preview)
     this.scene.fog = this.haze
     this.zones.renderOrder = 1
     // The cliffs fade into the depths, so draw before the units, or they paint over one levitating over the drop.
@@ -217,14 +221,14 @@ export class Stage {
 
   /**
    * Glides the camera to frame the given tiles, or to the given camera, over `ms`, along `ease`. Framing tiles follows the
-   * action, so it leaves the camera alone while the player holds it. Zoom changes by the same factor each frame, so
+   * action, so it leaves the camera alone while the player holds it. A camera given stays on the map, short of losing any of `keep`. Zoom changes by the same factor each frame, so
    * pulling out reads as steady as pushing in.
    */
-  follow(points: Tile[] | Camera, ms = CAMERA_MS, ease = (t: number) => t * t * (3 - 2 * t)): Promise<void> {
+  follow(points: Tile[] | Camera, ms = CAMERA_MS, ease = (t: number) => t * t * (3 - 2 * t), keep: Tile[] = []): Promise<void> {
     const from = this.camera
     const following = Array.isArray(points)
     if (following && performance.now() < this.held) return this.tween(ms, () => {})
-    const to = following ? clamped(framing(points, settled(this.camera.yaw)), points) : clamped(points)
+    const to = following ? clamped(framing(points, settled(this.camera.yaw)), points) : clamped(points, keep)
     const mine = ++this.glides
     return this.tween(ms, (t) => {
       if (mine !== this.glides || (following && performance.now() < this.held)) return

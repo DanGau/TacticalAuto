@@ -20,6 +20,7 @@ Where each system lives under `app/src/`. Each file's first line says what it ow
 | `step.ts` | Advances the run's battle a beat; settles it when it ends |
 | `combat.ts` | `stepBattle`: whose turn, the next unit's action |
 | `turn.ts` | The hero's turn: Energy, drawing, playing a card, ending the turn; each alien's intent |
+| `preview.ts` | What playing a card would do, read off plays on copies of the battle |
 | `combat-event.ts` | `GameEvent`, what a beat emits for the view |
 | `sources.ts` | What each event's action comes from (`Src`); `source-names.ts` the name it shows under |
 | `sides.ts` | A side's simultaneous move: sighting, walking, sentries |
@@ -68,6 +69,7 @@ Where each system lives under `app/src/`. Each file's first line says what it ow
 | `play.ts` | Plays a beat's events in order |
 | `effects.ts` | Shots, lunges, rockets, sparks, shake, callouts |
 | `sprites.ts` | Unit pictures and moving them |
+| `preview.ts` | What the card in hand would do, shown on the board: ghosts, health chunks, boards, tiles |
 | `badges.ts` | The stacks and counts over a unit's head, the same size on any screen |
 | `marks.ts` | Ground marks: the way in, goals, fences, acid, fog, glows |
 | `board.ts` | Building the battlefield's ground, props, walls, roofs |
@@ -79,6 +81,6 @@ Where each system lives under `app/src/`. Each file's first line says what it ow
 
 ## Elsewhere
 
-- `ui/`: HTML panels. `ui.ts` is the shell; `overworld.ts` and `globe.ts` the flight map; `aftermath.ts` rewards and reports; `summary.ts` a battle's statistics page and the post-game summary, drawn by `charts.ts`, whose marks `tip.ts` explains on hover, focus or tap; `defs.ts` the keyword definitions shown on hover or hold; `cards.ts` fixed-size cards tapped to arm and again to confirm, and gear comparisons; `sheet.ts` character sheets and alien stat blocks; `kit.ts` source tags and a hero's kit by source, shown on hover or tap in battle; `log.ts` the battle log; `briefing.ts` the mission intro: a tour of the 3 to 5 points that matter, from the battle's landmarks, and playing it; `menu.ts` the title and recruit choice: three heroes, one opened beside their starting deck; `select.ts` its open, close and deploy motion.
+- `ui/`: HTML panels. `ui.ts` is the shell; `overworld.ts` and `globe.ts` the flight map; `aftermath.ts` rewards and reports; `summary.ts` a battle's statistics page and the post-game summary, drawn by `charts.ts`, whose marks `tip.ts` explains on hover, focus or tap; `hand.ts` the battle's hand and `pick.ts` picking a card up, previewing and playing it; `defs.ts` the keyword definitions shown on hover or hold; `cards.ts` fixed-size cards tapped to arm and again to confirm, and gear comparisons; `sheet.ts` character sheets and alien stat blocks; `kit.ts` source tags and a hero's kit by source, shown on hover or tap in battle; `log.ts` the battle log; `briefing.ts` the mission intro: a tour of the 3 to 5 points that matter, from the battle's landmarks, and playing it; `menu.ts` the title and recruit choice: three heroes, one opened beside their starting deck; `select.ts` its open, close and deploy motion.
 - `bots/bots.ts`: bot strategies. `sim/`: the sim CLI, `sim/encounter.ts`, the challenge lab, and `sim/forks.ts`, the clean comparison of each hand's cards, and `sim/deck.ts`, the deck comparison.
 - `main.ts`: browser entry and `window.debug`.

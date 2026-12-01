@@ -211,6 +211,42 @@ const commands: Record<string, Command> = {
     for (let i = 1; i <= 10; i++) await send('touchMove', i)
     await send('touchEnd', 10)
   },
+  /** point <place>: moves the mouse over a place: "board", "unit:<id>" or a selector. */
+  async point(page, place) {
+    const { x, y } = await placeOf(page, place)
+    await page.mouse.move(x, y)
+  },
+  /** press <place> [touch|mouse] [ms] [button]: presses a place with a finger or the mouse, held `ms`. */
+  async press(page, place, how = 'mouse', ms = '0', button = 'left') {
+    const at = await placeOf(page, place)
+    if (how !== 'touch') {
+      await page.mouse.move(at.x, at.y)
+      return page.mouse.click(at.x, at.y, { delay: Number(ms), button: button as 'left' | 'right' })
+    }
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] })
+    await page.waitForTimeout(Number(ms))
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForTimeout(50)
+  },
+  /** carry <place> <place> [touch] [screenshot]: drags from one place to another, shooting just before letting go. */
+  async carry(page, from, to, how = 'mouse', name) {
+    const [a, b] = [await placeOf(page, from), await placeOf(page, to)]
+    const at = (i: number) => ({ x: a.x + ((b.x - a.x) * i) / 10, y: a.y + ((b.y - a.y) * i) / 10 })
+    const touch = how === 'touch' ? await page.context().newCDPSession(page) : null
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', i: number) => touch!.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [at(i)] })
+    if (touch) await send('touchStart', 0)
+    else {
+      await page.mouse.move(a.x, a.y)
+      await page.mouse.down()
+    }
+    for (let i = 1; i <= 10; i++) await (touch ? send('touchMove', i) : page.mouse.move(at(i).x, at(i).y))
+    if (name) await commands.screenshot(page, name)
+    await (touch ? send('touchEnd', 10) : page.mouse.up())
+    await page.waitForTimeout(50)
+  },
+  /** key <name>: presses a key. */
+  key: (page, name) => page.keyboard.press(name),
   /** hover <x> <y>: moves the mouse to a screen point. */
   async hover(page, x, y) {
     await page.mouse.move(Number(x), Number(y))
@@ -280,10 +316,31 @@ const commands: Record<string, Command> = {
   async play(page, file) {
     const results = []
     for (const [name, ...args] of JSON.parse(readFileSync(file, 'utf8')) as string[][]) {
-      results.push(await run(page, name, args))
+      results.push(
+        await run(page, name, args).catch((e) => {
+          throw new Error(`step ${results.length}: ${e.message ?? e}`)
+        }),
+      )
     }
     return results
   },
+}
+
+/** Where a place is in the window: an open spot of the board clear of every unit, a unit's middle, or an element's. */
+async function placeOf(page: Page, place: string): Promise<{ x: number; y: number }> {
+  const at = await page.evaluate((place) => {
+    if (place.startsWith('unit:')) return debug.place(Number(place.slice(5)))
+    if (place !== 'board') {
+      const r = document.querySelector(place)?.getBoundingClientRect()
+      return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null
+    }
+    const units = debug.snapshot().battle!.units.flatMap((u) => debug.place(u.id) ?? [])
+    for (let y = 80; y < innerHeight; y += 12)
+      for (let x = 40; x < innerWidth - 40; x += 12) if (document.elementFromPoint(x, y) instanceof HTMLCanvasElement && units.every((u) => Math.hypot(u.x - x, u.y - y) > 60)) return { x, y }
+    return null
+  }, place)
+  if (!at) throw new Error(`no place ${place}`)
+  return at
 }
 
 function run(page: Page, name: string, args: string[]): Promise<unknown> {

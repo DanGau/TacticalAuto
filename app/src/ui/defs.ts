@@ -3,8 +3,8 @@
 /** What a description sits in. */
 const HOSTS = '.tcard, .pick, .side, .gear, .card, .detail, .prize, .described, .ground-text, .stopcard, .rule'
 /** How long a finger holds before the panel shows, and how far it may stray, in milliseconds and pixels. */
-const HOLD_MS = 400
-const STRAY = 10
+export const HOLD_MS = 400
+export const STRAY = 10
 /** Pixels between the spots tried, kept off the screen's edge, and a column's width before zoom. */
 const STEP = 12
 const EDGE = 6

@@ -12,3 +12,8 @@ export function random(holder: { rng: number }): number {
 export function randomInt(holder: { rng: number }, n: number): number {
   return Math.floor(random(holder) * n)
 }
+
+/** Whether a thing of `chance` comes about. A holder with a `fate`, as a preview's copy of the battle has, takes its word in place of a roll. */
+export function happens(holder: { rng: number; fate?: (chance: number) => boolean }, chance: number): boolean {
+  return holder.fate ? holder.fate(chance) : random(holder) < chance
+}

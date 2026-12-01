@@ -11,7 +11,7 @@ import { land, mend, wound } from './wound'
 import { shoveOff, knockback, knocksInto, pushesOff } from './knockback'
 import { TUNING } from './tuning'
 import { bite, MIN_DAMAGE, odds } from './sight'
-import { random } from './rng'
+import { happens } from './rng'
 import { preyed } from './pathing'
 import { charge, fury, hold, turned } from './brawlers'
 import { threat } from './threat'
@@ -104,7 +104,7 @@ export function shoot(battle: Battle, unit: Unit, granted?: Effect, only?: Unit,
   const gain = odds(battle, unit, enemy)
   const blunted = (unit.chill > 0 ? CHILL_DAMAGE : 0) + (unit.suppressed > 0 ? Math.max(SUPPRESS_DAMAGE, Math.round(unit.stats.damage * WEAK_SHARE)) : 0) + (enemy.numb > 0 ? NUMB_SOAK : 0)
   const sure = when(spend(unit, 'opener'), 'opener', 1) > 0
-  const crit = !enemy.resists.includes('crit') && (sure || random(battle) < unit.stats.crit + highCrit(battle, unit, enemy))
+  const crit = !enemy.resists.includes('crit') && (sure || happens(battle, unit.stats.crit + highCrit(battle, unit, enemy)))
   unit.hits++
   // A mirror hits as hard as the hero; a card hit as hard as the card.
   const base = unit.kind === 'mirror' ? Math.max(unit.stats.damage, ...battle.units.filter(isSoldier).map((s) => s.stats.damage)) : (unit.dealing ?? unit.stats.damage)

@@ -13,7 +13,7 @@ import { createUi } from './ui/ui'
 import { beat, type Player } from './ui/beat'
 import { createLog } from './ui/log'
 import { installKit } from './ui/kit'
-import { createView } from './view/view'
+import { createView, type View } from './view/view'
 import { PLAYBACK } from './view/stage'
 import { HEIGHT, WIDTH } from './view/camera'
 
@@ -57,6 +57,10 @@ export interface Debug {
   edit(code: string): Run
   /** Where the aliens the card at `index` of the hand would hit show in the window. */
   targets(index: number): { x: number; y: number }[]
+  /** Where the unit `id` shows in the window. */
+  place(id: number): { x: number; y: number } | null
+  /** The preview the board shows, and where its ghosts stand in the window. */
+  previewed(): ReturnType<View['previewed']>
   /** Plays the deploy screen's intro in full. */
   brief(): void
 }
@@ -98,12 +102,7 @@ function act(action: Action): Result {
   return result
 }
 
-const ui = createUi(act, view.placeOf)
-// A tap on an alien on the board plays the card picked at it.
-view.canvas.addEventListener('click', (e) => {
-  const id = view.unitAt(e.clientX, e.clientY)
-  if (id !== null) ui.tap(id)
-})
+const ui = createUi(act, view)
 const log = createLog()
 installKit(view, state)
 
@@ -134,6 +133,8 @@ window.debug = {
     return structuredClone(state)
   },
   targets: (index) => targetsOf(state.battle!, state.battle!.pile.hand[index]).flatMap((u) => view.placeOf(u.id) ?? []),
+  place: (id) => view.placeOf(id),
+  previewed: () => view.previewed(),
   brief() {
     if (state.battle?.phase === 'deploy') void brief(view, state.battle, missionOrder(state), true)
   },

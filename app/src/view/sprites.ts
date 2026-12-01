@@ -3,6 +3,7 @@ import { CanvasTexture, CircleGeometry, GreaterDepth, Group, Mesh, MeshBasicMate
 import { ALIENS } from '../core/aliens'
 import { type Battle, type Tile, type Unit } from '../core/battle'
 import { CLASSES } from '../core/classes'
+import type { Forecast, Range } from '../core/preview'
 import { type Run } from '../core/run-state'
 import { axes, DECAL_LIFT, picture, spot } from './camera'
 import { drawAcid } from './marks'
@@ -50,6 +51,77 @@ function drawBar(g: CanvasRenderingContext2D, ally: boolean, hp: number, maxHp: 
   g.strokeText(String(hp), 0, top + BAR.hp / 2 + 0.5)
   g.fillStyle = '#fff'
   g.fillText(String(hp), 0, top + BAR.hp / 2 + 0.5)
+}
+
+/** What of a unit's health, armor and temp HP a play takes or gives, as it flashes. */
+const FLASH = { lost: 0xffffff, gained: 0x9dffb8 }
+
+/** Lights, on a picture like a unit's, the part of its health, armor and temp HP that `changes` take or give: solid what is sure, outlined what luck may. */
+export function drawChunks(unit: Unit, changes: Forecast['changes'], skull: 'sure' | 'maybe' | null): HTMLCanvasElement {
+  const { canvas, g } = pictureOf()
+  const { hp: maxHp, armor: maxArmor } = unit.stats
+  const barred = maxHp + maxArmor > PIP_MAX
+  /** Lights the points `a` to `b` of a number that starts `at` points in; on a bar, `per` pixels a point. */
+  const stretch = (a: number, b: number, sure: boolean, color: number, at: number, top: number, high: number, per: number) => {
+    if (b <= a) return
+    g.fillStyle = css(color)
+    g.strokeStyle = css(color)
+    g.lineWidth = 1.5
+    const rect = (x: number, y: number, w: number, h: number) => (sure ? g.fillRect(x, y, w, h) : g.strokeRect(x + 0.75, y + 0.75, Math.max(1, w - 1.5), h - 1.5))
+    if (barred) return rect(-PIP_ROW / 2 + (at + a) * per, top, Math.min(PIP_ROW - (at + a) * per, (b - a) * per), high)
+    for (let i = at + a; i < at + b; i++) rect(-PIP_ROW / 2 + (i % 10) * PIP_STEP, -38 - Math.floor(i / 10) * PIP_STEP, PIP, PIP)
+  }
+  const lay = (range: Range | undefined, at: number, top: number, high: number, per: number) => {
+    if (!range) return
+    const { now, min, max } = range
+    const part = (a: number, b: number, sure: boolean, color: number) => stretch(a, b, sure, color, at, top, high, per)
+    part(max, now, true, FLASH.lost)
+    part(min, Math.min(now, max), false, COLOR.crit)
+    part(now, min, true, FLASH.gained)
+    part(Math.max(now, min), max, false, FLASH.gained)
+  }
+  const top = -38 + PIP - BAR.hp
+  lay(changes.hp, 0, top, BAR.hp, PIP_ROW / maxHp)
+  lay(changes.armor, barred ? 0 : maxHp, top - BAR.armor - 1, BAR.armor, PIP_ROW / Math.max(1, maxArmor, unit.armor, changes.armor?.max ?? 0))
+  lay(changes.temp, barred ? unit.hp : maxHp + unit.armor, top, BAR.hp, PIP_ROW / maxHp)
+  if (skull) {
+    g.font = `${skull === 'sure' ? 26 : 18}px sans-serif`
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.lineWidth = 4
+    g.strokeStyle = '#10141c'
+    g.strokeText('☠', 0, -16)
+    g.fillStyle = css(skull === 'sure' ? FLASH.lost : COLOR.crit)
+    g.fillText('☠', 0, -16)
+  }
+  return canvas
+}
+
+/** A picture of a sprite's unit alone, outlined so it stands out from the ground. */
+export function drawGhost(sprite: Sprite): HTMLCanvasElement {
+  const { canvas, g } = pictureOf()
+  g.shadowColor = '#fff'
+  g.shadowBlur = 7
+  for (let i = 0; i < 3; i++) sprite.figure(g)
+  return canvas
+}
+
+/** An empty picture, its origin at a unit's feet. */
+function pictureOf(): { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D } {
+  const canvas = document.createElement('canvas')
+  canvas.width = 2 * BODY.left * BODY_RES
+  canvas.height = (BODY.up + BODY.down) * BODY_RES
+  const g = canvas.getContext('2d')!
+  g.setTransform(BODY_RES, 0, 0, BODY_RES, BODY.left * BODY_RES, BODY.up * BODY_RES)
+  return { canvas, g }
+}
+
+/** `picture` the size of a sprite's, shown over whatever stands before it. */
+export function phantom(sprite: Sprite, picture: HTMLCanvasElement, color = 0xffffff): Billboard {
+  const board = new Billboard(new SpriteMaterial({ map: new CanvasTexture(picture), color, transparent: true, depthTest: false, depthWrite: false }))
+  board.center.copy(sprite.body.center)
+  board.scale.copy(sprite.body.scale)
+  return board
 }
 
 /** Stands a sprite on a tile. */
@@ -110,11 +182,8 @@ export const vitals = (battle: Battle, id: number): [number, number, number, Bad
  * those colors, health left written on it, armor a strip above. Above them its badges: the stacks and counts it has built.
  */
 export function create(s: Stage, unit: Unit, letter = ''): Sprite {
-  const picture = document.createElement('canvas')
-  picture.width = 2 * BODY.left * BODY_RES
-  picture.height = (BODY.up + BODY.down) * BODY_RES
-  const g = picture.getContext('2d')!
-  const texture = new CanvasTexture(picture)
+  const { canvas, g } = pictureOf()
+  const texture = new CanvasTexture(canvas)
   const body = new Billboard(new SpriteMaterial({ map: texture, transparent: true, depthWrite: false }))
   body.center.set(0.5, BODY.down / (BODY.up + BODY.down))
   // Drawn only where terrain hides the unit, so it shows through cliffs, props and walls, as XCOM's do.
@@ -130,6 +199,22 @@ export function create(s: Stage, unit: Unit, letter = ''): Sprite {
   const barred = unit.stats.hp + unit.stats.armor > PIP_MAX
   const maxHp = unit.stats.hp
   const ally = unit.side === 'human'
+  /** The unit itself, with neither health nor badges. */
+  const figure = (g: CanvasRenderingContext2D) => {
+    g.fillStyle = css(color)
+    g.beginPath()
+    // A civilian crouches low and wide.
+    if (unit.civilian) g.roundRect(-14, -22, 28, 22, 10)
+    else g.roundRect(-9, -30, 18, 30, 6)
+    g.fill()
+    if (letter) {
+      g.fillStyle = css(0x10141c)
+      g.font = 'bold 13px sans-serif'
+      g.textAlign = 'center'
+      g.textBaseline = 'middle'
+      g.fillText(letter, 0, -17)
+    }
+  }
   const marks = badgeBoard()
   node.add(marks.board)
   const sprite: Sprite = {
@@ -143,24 +228,13 @@ export function create(s: Stage, unit: Unit, letter = ''): Sprite {
     ally,
     cloaked: false,
     marks,
+    figure,
     drawn: [unit.hp, unit.armor, unit.temp ?? 0],
     drawHp(hp, armor, temp = 0, badges = []) {
       sprite.drawn = [hp, armor, temp]
       g.setTransform(BODY_RES, 0, 0, BODY_RES, BODY.left * BODY_RES, BODY.up * BODY_RES)
       g.clearRect(-BODY.left, -BODY.up, 2 * BODY.left, BODY.up + BODY.down)
-      g.fillStyle = css(color)
-      g.beginPath()
-      // A civilian crouches low and wide.
-      if (unit.civilian) g.roundRect(-14, -22, 28, 22, 10)
-      else g.roundRect(-9, -30, 18, 30, 6)
-      g.fill()
-      if (letter) {
-        g.fillStyle = css(0x10141c)
-        g.font = 'bold 13px sans-serif'
-        g.textAlign = 'center'
-        g.textBaseline = 'middle'
-        g.fillText(letter, 0, -17)
-      }
+      figure(g)
       if (barred) drawBar(g, ally, Math.max(hp, 0), maxHp, armor, unit.stats.armor, temp)
       const lost = maxHp - Math.max(hp, 0)
       const colors = [...Array(Math.max(hp, 0)).fill(ally ? COLOR.allyHp : COLOR.enemyHp), ...Array(Math.max(lost, 0)).fill(ally ? COLOR.allyLost : COLOR.enemyLost), ...Array(armor).fill(COLOR.hit), ...Array(temp).fill(COLOR.temp)]
@@ -204,6 +278,9 @@ export function sync(s: Stage, run: Run, battle: Battle): void {
     place(s, sprite, { x: unit.x, y: unit.y })
     cloakLook(sprite, !!unit.cloaked)
     fade(sprite, 1)
-    sprite.drawHp(unit.hp, unit.armor, unit.temp, [...aimBadge(battle, unit), ...badges(unit, battle)])
+    stand(sprite, battle, unit)
   }
 }
+
+/** Draws a unit's picture and badges as the battle has it. */
+export const stand = (sprite: Sprite, battle: Battle, unit: Unit) => sprite.drawHp(unit.hp, unit.armor, unit.temp, [...aimBadge(battle, unit), ...badges(unit, battle)])
