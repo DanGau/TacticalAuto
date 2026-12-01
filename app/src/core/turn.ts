@@ -127,11 +127,11 @@ export function targetsOf(battle: Battle, card: Card): Unit[] {
 export function whyNot(battle: Battle, index: number, target: number | null): string | null {
   const card = battle.pile.hand[index]
   if (!card) return 'No such card.'
-  if (costOf(card) > battle.energy) return 'Not enough Energy.'
+  if (costOf(card) > battle.energy) return 'Not enough [Energy].'
   if (!aimed(card.id)) return null
   const targets = targetsOf(battle, card)
   const { only, tag } = FOES[CARDS[card.id].foe!]
-  if (targets.length === 0) return `No ${only ? `${tag} alien` : 'target'} in range ${reachOf(card, heroOf(battle)!)}.`
+  if (targets.length === 0) return `No ${only ? `[${tag}] alien` : 'target'} in range ${reachOf(card, heroOf(battle)!)}.`
   if (target === null) return CARDS[card.id].foe === 'any' ? 'Choose a target.' : null
   return targets.some((t) => t.id === target) ? null : 'Not its target.'
 }

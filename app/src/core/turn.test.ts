@@ -85,7 +85,7 @@ test('a card costs its Energy; with too little it cannot be played', () => {
   expect(apply(run, { type: 'play', index: 0, target: null }).ok).toBe(true)
   stepBattle(battle)
   expect(battle.energy).toBe(ENERGY - 2)
-  expect(whyNot(battle, 0, null)).toBe('Not enough Energy.')
+  expect(whyNot(battle, 0, null)).toBe('Not enough [Energy].')
 })
 
 test('a Power lends its effect for the battle and leaves the deck for it; Retain keeps a card at the end of the turn', () => {

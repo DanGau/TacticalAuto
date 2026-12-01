@@ -1,11 +1,11 @@
 // The ground a battle is fought over: its levels, ledges, drops, water, mire and ice, and what each pays.
-import { CHILL_SLIDE, GRID, type Battle, type Tile } from './battle'
+import { GRID, type Battle, type Tile } from './battle'
 import type { ChallengeId } from './challenges'
 import type { Quantity } from './quantities'
 import { soften } from './levels'
 import { randomInt } from './rng'
 import { PROP_BULK, type Ground, type TerrainKind } from './terrain'
-import { MIRE_COST, NEIGHBORS, onGrid } from './grid'
+import { NEIGHBORS, onGrid } from './grid'
 import type { Twist } from './twists'
 import { REGIONS, type RegionId } from './regions'
 
@@ -21,14 +21,14 @@ export type ArenaKind = 'open' | 'skyscraper' | 'overpass' | 'quarry' | 'rift' |
  */
 export const ARENA_KINDS: Record<ArenaKind, { name: string; icon: string; text: string; reads: Quantity[] }> = {
   open: { name: 'Open Ground', icon: '🌾', text: 'Gentle rises.', reads: [] },
-  skyscraper: { name: 'Rooftops', icon: '🏙️', text: 'A long drop on every side, partly behind glass. Displaced aliens fall off.', reads: ['moved', 'impact'] },
-  overpass: { name: 'Overpass', icon: '🛣️', text: 'A raised road down a flank. Shots from above deal 1 more damage per level.', reads: ['crit', 'moved'] },
-  quarry: { name: 'Quarry', icon: '⛏️', text: 'Terraces climb to the far end. Displacing aliens off a terrace hurts them.', reads: ['moved', 'impact'] },
-  rift: { name: 'Rift', icon: '🕳️', text: 'A rift splits the middle. Displaced aliens at its lip fall in.', reads: ['moved'] },
-  flooded: { name: 'Flooded', icon: '🌊', text: 'Canals cross the streets. Aliens adjacent to water or on ice take 1 more Chill.', reads: ['chill'] },
-  marsh: { name: 'Marsh', icon: '🫧', text: `Mire costs ${MIRE_COST + 1}× move. A Burning alien in mire sets it alight.`, reads: ['burn'] },
-  mesa: { name: 'Mesa', icon: '🏜️', text: 'The far end stands on a mesa with ramps. Shots from above deal 1 more damage per level.', reads: ['crit', 'moved'] },
-  ice: { name: 'Ice Sheet', icon: '🧊', text: `Knockback on ice slides ${CHILL_SLIDE} more tiles. Aliens adjacent to water or on ice take 1 more Chill.`, reads: ['chill', 'moved'] },
+  skyscraper: { name: 'Rooftops', icon: '🏙️', text: 'A long drop on every side, partly glassed in. [Displaced] aliens [Fall] off.', reads: ['moved', 'impact'] },
+  overpass: { name: 'Overpass', icon: '🛣️', text: 'A raised road down a flank: [High Ground].', reads: ['crit', 'moved'] },
+  quarry: { name: 'Quarry', icon: '⛏️', text: 'Terraces climb to the far end. [Displaced] aliens [Fall] off a terrace.', reads: ['moved', 'impact'] },
+  rift: { name: 'Rift', icon: '🕳️', text: 'A rift splits the middle. [Displaced] aliens at its lip [Fall] in.', reads: ['moved'] },
+  flooded: { name: 'Flooded', icon: '🌊', text: 'Canals of [Water] cross the streets.', reads: ['chill'] },
+  marsh: { name: 'Marsh', icon: '🫧', text: 'A swamp of [Mire].', reads: ['burn'] },
+  mesa: { name: 'Mesa', icon: '🏜️', text: 'The far end stands on a mesa with ramps: [High Ground].', reads: ['crit', 'moved'] },
+  ice: { name: 'Ice Sheet', icon: '🧊', text: 'Sheets of [Ice] with holes of [Water].', reads: ['chill', 'moved'] },
 }
 
 /** Where a region draws its ground: its signature as often as all the rest. A satellite's compound and the hive keep their own. */

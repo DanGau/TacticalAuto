@@ -36,5 +36,6 @@ Run in `app/`.
 - `npm run -s eye -- play eye/safehouse.json` — fails unless a safehouse upgrades the card picked, or rests for 30% of max HP, at three sizes.
 - `npm run -s eye -- play eye/shop.json` — fails unless a shop's Remove a card takes the card picked out of the deck, at three sizes.
 - `npm run -s eye -- play eye/hero-pick.json` — fails unless each of the 3 heroes opens their portrait beside the starting deck, and Back and Deploy take a click, at the same sizes.
+- `npm run -s eye -- play eye/keywords.json` — fails unless hovering and holding each card in hand, rewards, shop, deck and hero view shows its definitions on screen, clear of it and its target, and plays nothing, at three sizes.
 - `npm run -s eye -- play eye/gear-swap.json` — fails unless the gear swap sits centred, its cards equal, at five screen sizes.
 - `npm run dev` — serve the game for a human. Each push to `main` also deploys it to https://dangau.github.io/TacticalAuto/.

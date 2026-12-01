@@ -1,7 +1,7 @@
 // A unit's shot, and what a hit or kill sets off: fire, knockback, the effects of gear, relics and Powers.
 import { PLATES_UNDER } from './exams'
 import { attackSrc, fx, srcOf } from './sources'
-import { type Battle, type Unit, CLOAK_DAMAGE, GUARD_MAX, CRIT_BONUS, CHILL_TURNS, CHILL_DAMAGE, BURN_STACKS, SUPPRESS_DAMAGE, FEAST_HEAL, EXECUTE_BONUS, type Effect, GRID, type Tile, STAGGER_DAMAGE, VOLATILE_DAMAGE, NUMB_SOAK, OVERKILL_FROM, isSoldier } from './battle'
+import { type Battle, type Unit, CLOAK_DAMAGE, SLAM_DAMAGE, GUARD_MAX, CRIT_BONUS, CHILL_TURNS, CHILL_DAMAGE, BURN_STACKS, SUPPRESS_DAMAGE, WEAK_SHARE, FEAST_HEAL, EXECUTE_BONUS, type Effect, GRID, type Tile, STAGGER_DAMAGE, VOLATILE_DAMAGE, NUMB_SOAK, OVERKILL_FROM, isSoldier } from './battle'
 import { freeTilesNear, blocked, crumble, wreck, onGrid, NEIGHBORS, distance } from './grid'
 import type { GameEvent, ShotEvent } from './combat-event'
 import { onTile, has, spend, shootable, nearest, enemiesOf, fireproof, BOUNTY_DAMAGE } from './fighters'
@@ -9,7 +9,6 @@ import { armorCap, carryOverkill, displaced, WEAKEN_TURNS, empower, highCrit, ki
 import { PHANTOM_CAP, PHANTOM_FACTOR, PYRO_BURN, VANGUARD_DAMAGE } from './classes'
 import { land, mend, wound } from './wound'
 import { shoveOff, knockback, knocksInto, pushesOff } from './knockback'
-import { SLAM_DAMAGE } from './wound'
 import { TUNING } from './tuning'
 import { bite, MIN_DAMAGE, odds } from './sight'
 import { random } from './rng'
@@ -103,7 +102,7 @@ export function shoot(battle: Battle, unit: Unit, granted?: Effect, only?: Unit,
     events.push({ type: 'cloak', id: unit.id, on: false })
   }
   const gain = odds(battle, unit, enemy)
-  const blunted = (unit.chill > 0 ? CHILL_DAMAGE : 0) + (unit.suppressed > 0 ? Math.max(SUPPRESS_DAMAGE, Math.round(unit.stats.damage / 4)) : 0) + (enemy.numb > 0 ? NUMB_SOAK : 0)
+  const blunted = (unit.chill > 0 ? CHILL_DAMAGE : 0) + (unit.suppressed > 0 ? Math.max(SUPPRESS_DAMAGE, Math.round(unit.stats.damage * WEAK_SHARE)) : 0) + (enemy.numb > 0 ? NUMB_SOAK : 0)
   const sure = when(spend(unit, 'opener'), 'opener', 1) > 0
   const crit = !enemy.resists.includes('crit') && (sure || random(battle) < unit.stats.crit + highCrit(battle, unit, enemy))
   unit.hits++

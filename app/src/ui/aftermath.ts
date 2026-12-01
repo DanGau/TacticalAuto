@@ -1,4 +1,5 @@
 // Screens after a battle or stop: rewards, loot, the stop report, and the run's end.
+import { plain } from '../core/keywords'
 import { CLASSES } from '../core/classes'
 import type { Quantity } from '../core/quantities'
 import { CIVILIANS } from '../core/goals'
@@ -23,7 +24,7 @@ function heroCard(run: Run, fought: NonNullable<Report['hero']>): string {
   return `<div class="soldier">
     <div class="who"><span class="portrait">${badge(hero.cls)}</span><span><b>${hero.name}</b>${cls ? `<br><small>${cls}</small>` : ''}</span></div>
     ${healthBar(fought.hp, fought.maxHp, soldierStats(run, hero).armor)}
-    ${weapon ? `<small class="gear ${weapon.rarity}" title="${gearText(weapon)}">${gearName(weapon)}</small>` : ''}
+    ${weapon ? `<small class="gear ${weapon.rarity}" title="${plain(gearText(weapon))}">${gearName(weapon)}</small>` : ''}
   </div>`
 }
 

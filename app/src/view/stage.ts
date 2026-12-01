@@ -287,15 +287,23 @@ export class Stage {
 
   /** The unit whose sprite's body is nearest a point of the window, within reach of it. */
   unitAt(x: number, y: number): number | null {
-    const k = this.scale()
-    const middle = picture(this.camera, this.camera.yaw)
-    const reach = Math.max(22, 26 * k)
+    const reach = Math.max(22, 26 * this.scale())
     let best: { id: number; d: number } | null = null
-    for (const [id, sprite] of this.sprites) {
-      const d = Math.hypot(innerWidth / 2 + (sprite.at.x - middle.x) * k - x, innerHeight / 2 + (sprite.at.y - BODY_LIFT - middle.y) * k - y)
+    for (const id of this.sprites.keys()) {
+      const at = this.placeOf(id)!
+      const d = Math.hypot(at.x - x, at.y - y)
       if (d < reach && (!best || d < best.d)) best = { id, d }
     }
     return best?.id ?? null
+  }
+
+  /** Where the middle of a unit's picture shows in the window, if it is drawn. */
+  placeOf(id: number): Tile | null {
+    const sprite = this.sprites.get(id)
+    if (!sprite) return null
+    const k = this.scale()
+    const middle = picture(this.camera, this.camera.yaw)
+    return { x: innerWidth / 2 + (sprite.at.x - middle.x) * k, y: innerHeight / 2 + (sprite.at.y - BODY_LIFT - middle.y) * k }
   }
 
   /** Writes a label on the screen, its size scaled by `k`, a point in the picture placed as the picture's `middle` is centred. */

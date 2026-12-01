@@ -79,7 +79,7 @@ export const ALIENS: Record<AlienKind, AlienType> = {
   },
   spitter: {
     name: 'Spitter',
-    text: 'Spit leaves acid on the tile. Acid hurts whoever stays on it after their side moves.',
+    text: 'Its spit leaves [Acid] on the tile.',
     danger: 'medium',
     hp: 0.8,
     stats: { range: 6, strength: 1, jump: 2 },
@@ -97,7 +97,7 @@ export const ALIENS: Record<AlienKind, AlienType> = {
   },
   brute: {
     name: 'Brute',
-    text: 'Tough. Melee only. When hit and alive, it charges the attacker.',
+    text: 'Tough. Melee only. [When Hit] and alive, it charges the attacker.',
     danger: 'large',
     hp: 2,
     stats: { range: 1, move: 3, damage: 5, strength: 4, jump: 2 },
@@ -106,7 +106,7 @@ export const ALIENS: Record<AlienKind, AlienType> = {
   },
   psion: {
     name: 'Psion',
-    text: 'Applies Panic to the hardest hitter in reach. On death, hurts nearby aliens.',
+    text: 'Applies [Panic] to the hardest hitter in reach. On death, hurts nearby aliens.',
     danger: 'medium',
     hp: 0.8,
     stats: { damage: 2, strength: 1, jump: 2 },
@@ -115,7 +115,7 @@ export const ALIENS: Record<AlienKind, AlienType> = {
   },
   juggernaut: {
     name: 'Juggernaut',
-    text: `${PLATES} plates over its Armor. While plated, each hit breaks only 1 plate.`,
+    text: `${PLATES} plates over its [Armor]. While plated, each hit breaks only 1 plate.`,
     intro: 'Heavy plating. Every hit chips off one plate, no matter how hard it lands.',
     danger: 'large',
     hp: 1.4,
@@ -135,7 +135,7 @@ export const ALIENS: Record<AlienKind, AlienType> = {
   },
   wraith: {
     name: 'Wraith',
-    text: 'Only Crits deal full damage. Other hits deal 1.',
+    text: 'Only [Crits] deal full damage. Other hits deal 1.',
     intro: 'Only half here. Ordinary blows pass straight through. A critical hit might not.',
     danger: 'medium',
     hp: 0.6,
@@ -155,7 +155,7 @@ export const ALIENS: Record<AlienKind, AlienType> = {
   },
   feeder: {
     name: 'Feeder',
-    text: 'While in sight, gains 1 damage each time you use a per-battle power or class ability.',
+    text: 'While in sight, gains 1 [Might] each time a card heals you or sets off an effect on you.',
     intro: 'It feeds on our tricks. Every one we pull, it grows.',
     danger: 'medium',
     hp: 1.2,
@@ -165,7 +165,7 @@ export const ALIENS: Record<AlienKind, AlienType> = {
   },
   regenerator: {
     name: 'Regenerator',
-    text: `Start of turn: unless Burning, heal ${REGEN_HEAL}.`,
+    text: `Start of turn: unless [Burning], heal ${REGEN_HEAL}.`,
     intro: 'Its wounds close as we watch. Fire seems to stop that.',
     danger: 'medium',
     hp: 1.4,
@@ -175,7 +175,7 @@ export const ALIENS: Record<AlienKind, AlienType> = {
   },
   sprinter: {
     name: 'Sprinter',
-    text: 'Very fast. Melee only. Chilled, it cannot move.',
+    text: 'Very fast. Melee only. [Chilled], it cannot move.',
     intro: 'Fast. Very fast. It will be on us before we blink, unless something slows it.',
     danger: 'small',
     hp: 0.7,
@@ -245,7 +245,7 @@ export const ALIENS: Record<AlienKind, AlienType> = {
   },
   vise: {
     name: 'Vise',
-    text: 'Melee only. Its hit Roots.',
+    text: 'Melee only. Its hit [Roots].',
     intro: 'Claws like a clamp. Whoever it grabs is going nowhere.',
     danger: 'medium',
     hp: 1.2,
@@ -255,7 +255,7 @@ export const ALIENS: Record<AlienKind, AlienType> = {
   },
   dreadhorn: {
     name: 'Dreadhorn',
-    text: `Melee only. If it moved, its hit deals ${RAM_DAMAGE} more damage and Knockback 2.`,
+    text: `Melee only. If it moved, its hit deals ${RAM_DAMAGE} more damage and [Knockback] 2.`,
     intro: 'It needs a run-up. Meet it before it gets one, and keep away from the edge.',
     danger: 'large',
     hp: 1.6,

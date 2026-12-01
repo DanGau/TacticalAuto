@@ -4,8 +4,8 @@ import type { Stats } from "../core/battle";
 import { CLASSES } from "../core/classes";
 import type { Run, Soldier } from "../core/run-state";
 import { health, soldierStats } from "../core/hero";
-import { cardName, cardText, SIGNATURES } from "../core/cards";
-import { gearText, gearName, resistChip, sentence } from "./html";
+import { CARDS, cardName, cardText, SIGNATURES } from "../core/cards";
+import { describe, describeGear, gearName, resistChip, sentence } from "./html";
 import { cardIcon } from "./card-icons";
 import { weaponIcon } from "./weapon-icons";
 
@@ -30,18 +30,18 @@ const heroStats = (run: Run, hero: Soldier) => {
 
 /** A hero's weapon: its name and special. */
 const kit = ({ gear }: Soldier) =>
-  gear ? `${gearName(gear)}: ${gearText(gear)}` : "";
+  gear ? `${gearName(gear)}: ${describeGear(gear)}` : "";
 
 /** Its class, as a sheet heads it. */
 const heading = (hero: Soldier) => (hero.cls ? CLASSES[hero.cls].name : "");
 
 /** A hero's class card, the one its starter deck holds. */
-const signature = (hero: Soldier) => (hero.cls ? `<div class="key"><small class="label">Class rule</small><span>${CLASSES[hero.cls].rule}</span></div><div class="key"><small class="label">Class card</small><b>${cardIcon(SIGNATURES[hero.cls])} ${cardName(SIGNATURES[hero.cls])}</b><span>${cardText(SIGNATURES[hero.cls])}</span></div>` : "");
+const signature = (hero: Soldier) => (hero.cls ? `<div class="key"><small class="label">Class rule</small><span class="described">${describe(CLASSES[hero.cls].rule, CLASSES[hero.cls])}</span></div><div class="key"><small class="label">Class card</small><b>${cardIcon(SIGNATURES[hero.cls])} ${cardName(SIGNATURES[hero.cls])}</b><span class="described">${describe(cardText(SIGNATURES[hero.cls]), CARDS[SIGNATURES[hero.cls]])}</span></div>` : "");
 
 /** A hero's whole sheet: numbers, weapon and its class card. */
 export function heroSheet(run: Run, hero: Soldier): string {
   return `<div class="charsheet"><small>${heading(hero)}</small>${heroStats(run, hero)}
-    <div class="weapon"><b>${hero.gear ? `${weaponIcon(hero.gear.weapon)} ${hero.gear.name}` : "Empty hands"}</b><small>${kit(hero)}</small></div>
+    <div class="weapon"><b>${hero.gear ? `${weaponIcon(hero.gear.weapon)} ${hero.gear.name}` : "Empty hands"}</b><small class="described">${kit(hero)}</small></div>
     ${signature(hero)}</div>`;
 }
 
@@ -60,4 +60,4 @@ export const alienBlock = (
     ["Strength", stats.strength],
     ["Jump", stats.jump],
   ])}
-  <small>${sentence(ALIENS[kind].text)}</small></div>`;
+  <small class="described">${describe(sentence(ALIENS[kind].text))}</small></div>`;

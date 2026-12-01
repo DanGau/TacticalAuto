@@ -22,12 +22,12 @@ const COUNT = 0xb8c0cc
 const AIM = 0xffd84d
 const INTENT = 0xff5a5a
 
-/** What an alien's intent reads as over it: the damage it means to deal and to whom, a power, a move, or nothing while stunned. */
+/** What an alien's intent reads as over it: the damage it means to deal and to whom, a power by name, a move, or nothing while stunned. */
 function intentOf(battle: Battle, unit: Unit): Badge | null {
   const intent = battle.intents.find((i) => i.id === unit.id)
   if (!intent) return null
   if (intent.kind === 'attack') return { text: `⚔ ${intent.damage}${battle.units.find((u) => u.id === intent.target)?.civilian ? ' civ' : ''}`, color: INTENT }
-  if (intent.kind === 'ability') return { text: '✦ power', color: MARK }
+  if (intent.kind === 'ability') return { text: unit.kind === 'psion' ? '✦ Panic' : '✦ Hatch', color: MARK }
   if (intent.kind === 'stunned') return { text: '💫', color: COUNT }
   return { text: '➜ move', color: COUNT }
 }

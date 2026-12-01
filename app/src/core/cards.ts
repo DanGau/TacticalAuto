@@ -22,7 +22,7 @@ export type CardRarity = Rarity | 'basic'
 /** An amount, or the amount before an upgrade and after it. */
 type Up = number | readonly [number, number]
 
-interface Kind extends Flow {
+export interface Kind extends Flow {
   name: string
   type: CardType
   rarity: CardRarity
@@ -290,38 +290,38 @@ export function cardText(id: CardId, level = 1): string {
   const n = (of: keyof Kind) => amount(id, level, of)
   const hits = n('hits')
   const parts = [
-    n('move') && `Move ${n('move')}.`,
-    n('chill') && k.perChill && `Apply ${n('chill')} Chill.`,
-    k.from === 'block' && n('block') && `Gain ${n('block')} Block.`,
-    k.from && `Deal damage equal to ${k.from === 'block' ? 'Block' : `Armor, at most ${POWERHOUSE_ARMOR}`}${k.times ? ` ×${k.times}` : ''}.`,
-    n('damage') && `Deal ${n('damage')} damage${hits > 1 ? ` ${hits} times` : ''}${k.area ? ` to the target and aliens within ${k.area}` : k.line ? ` to the target and aliens ${k.line - 1} tiles behind it` : ''}.`,
-    n('perMark') && `Deal ${n('perMark')} more per Mark.`,
-    n('perBurn') && `Consume Burn: deal ${n('perBurn')} per stack.`,
-    n('perChill') && `Deal ${n('perChill')} per Chill.`,
-    n('marked') && `${n('marked')} more on a target with Mark.`,
-    n('knock') && `Knockback ${n('knock')}.`,
-    n('pull') && `Pull ${n('pull')}.`,
-    n('burn') && `Apply ${n('burn')} Burn.`,
-    n('chill') && !k.perChill && `Apply ${n('chill')} Chill.`,
-    k.iceWall && 'Raise an ice wall behind the target.',
-    n('mark') && `Apply ${n('mark')} Mark.`,
-    k.stun && (k.area && !n('damage') ? `Stun the target and aliens within ${k.area}.` : 'Stun.'),
-    k.turret && `Place a Turret on the target's tile and adjacent tiles.`,
-    n('turrets') && `Place ${n('turrets')} Turrets under the nearest aliens.`,
-    k.fire && 'Set the target and adjacent tiles on fire.',
-    n('aim') && `Aim ${n('aim')}.`,
+    k.retain && '[Retain].',
+    n('move') && `[Move] ${n('move')}.`,
+    n('chill') && k.perChill && `Apply ${n('chill')} [Chill].`,
+    k.from === 'block' && n('block') && `Gain ${n('block')} [Block].`,
+    k.from && `Deal damage equal to ${k.from === 'block' ? '[Block]' : `[Armor], at most ${POWERHOUSE_ARMOR}`}${k.times ? ` ×${k.times}` : ''}.`,
+    n('damage') && `Deal ${n('damage')} damage${hits > 1 ? ` ${hits} times` : ''}${k.area ? `. [Area] ${k.area}` : k.line ? `. [Line] ${k.line}` : ''}.`,
+    n('perMark') && `Deal ${n('perMark')} more per [Mark].`,
+    n('perBurn') && `[Consume] [Burn]: deal ${n('perBurn')} per stack.`,
+    n('perChill') && `Deal ${n('perChill')} per [Chill].`,
+    n('marked') && `${n('marked')} more on a [Marked] target.`,
+    n('knock') && `[Knockback] ${n('knock')}.`,
+    n('pull') && `[Pull] ${n('pull')}.`,
+    n('burn') && `Apply ${n('burn')} [Burn].`,
+    n('chill') && !k.perChill && `Apply ${n('chill')} [Chill].`,
+    k.iceWall && 'Raise an [Ice Wall].',
+    n('mark') && `Apply ${n('mark')} [Mark].`,
+    k.stun && (k.area && !n('damage') ? `[Stun]. [Area] ${k.area}.` : '[Stun].'),
+    k.turret && `Place a [Turret] on the target's tile and adjacent tiles.`,
+    n('turrets') && `Place ${n('turrets')} [Turrets] under the nearest aliens.`,
+    k.fire && "Set the target's tile and adjacent tiles on [Fire].",
+    n('aim') && `[Aim] ${n('aim')}.`,
     n('reach') && `Next attack: ${n('reach')} more range.`,
-    n('retreat') && `Retreat ${n('retreat')}.`,
-    n('block') && k.from !== 'block' && `Gain ${n('block')} Block.`,
-    n('armor') && `Gain ${n('armor')} Armor.`,
+    n('retreat') && `[Retreat] ${n('retreat')}.`,
+    n('block') && k.from !== 'block' && `Gain ${n('block')} [Block].`,
+    n('armor') && `Gain ${n('armor')} [Armor].`,
     n('heal') && `Heal ${n('heal')}.`,
-    k.cloak && 'Cloak.',
-    n('energy') && `Gain ${n('energy')} Energy.`,
+    k.cloak && '[Cloak].',
+    n('energy') && `Gain ${n('energy')} [Energy].`,
     n('draw') && `Draw ${n('draw')}.`,
-    n('might') && `Gain ${n('might')} Might.`,
+    n('might') && `Gain ${n('might')} [Might].`,
     k.text,
-    k.retain && 'Retain.',
-    n('exhaust') && 'Exhaust.',
+    n('exhaust') && '[Exhaust].',
   ]
-  return `${k.foe ? `${FOES[k.foe].tag}: ` : ''}${parts.filter(Boolean).join(' ')}`
+  return `${k.foe ? `[${FOES[k.foe].tag}]: ` : ''}${parts.filter(Boolean).join(' ')}`
 }

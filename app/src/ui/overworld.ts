@@ -3,6 +3,7 @@ import { GOALS } from '../core/goals'
 import { DOCTRINES } from '../core/doctrines'
 import { MEDKIT, EVENTS, RELIC_PRICE } from '../core/events'
 import { RELICS, type Relic } from '../core/relics'
+import { plain } from '../core/keywords'
 import { relicIcon } from './relic-icons'
 import { CARDS, cardText } from '../core/cards'
 import { cardIcon } from './card-icons'
@@ -27,7 +28,7 @@ import type { LonLat } from '../core/world'
 import { globe, type Pin } from './globe'
 import { pickCard, shopSwap, pickDetail, type Pick } from './cards'
 import { heroSheet } from './sheet'
-import { alienName, badge, button, describe, describeGear, gearCard, gearName, healthBar, quantityChips, examChip, STOP_NAMES, threatBar } from './html'
+import { alienName, badge, button, describe, definitions, describeGear, gearCard, gearDefinitions, gearName, healthBar, quantityChips, examChip, rich, STOP_NAMES, threatBar } from './html'
 
 /** The views between battles, in tab order. */
 const TABS = ['Map', 'Deck', 'Kit', 'Hero'] as const
@@ -153,7 +154,7 @@ function travelLabel(run: Run, stop: Stop, next: 'battle' | 'key' | 'final'): st
 function readChallenge(stop: Stop): string {
   if (!stop.challenge) return ''
   const challenge = CHALLENGES[stop.challenge]
-  return `<span title="${challenge.name}: ${challenge.test}">${challenge.icon} ${THREATS[stop.challenge]}</span>`
+  return `<span title="${challenge.name}: ${plain(challenge.test)}">${challenge.icon} ${rich(THREATS[stop.challenge])}</span>`
 }
 
 /** What the hero faces at a stop, as the map's heading. */
@@ -161,10 +162,10 @@ function where(stop: Stop): string {
   // A stop's icon tells what it is; only a fight or a safehouse says more.
   if (stop.kind === 'safehouse') return `<b>🏠 Safehouse</b>: ${SAFEHOUSE}`
   if (stop.kind !== 'battle' && stop.kind !== 'key' && stop.kind !== 'final') return ''
-  const order = `<b title="${GOALS[stop.goal].text}">${objective(stop.kind, stop.goal, stop.challenge)}</b>`
-  const extras = stop.kind === 'battle' ? ` · ${RISKS[stop.risk].name}${stop.twist ? ` · <span title="${TWISTS[stop.twist].text}">${TWISTS[stop.twist].icon} ${TWISTS[stop.twist].name}</span>` : ''}` : ''
+  const order = `<b title="${plain(GOALS[stop.goal].text)}">${objective(stop.kind, stop.goal, stop.challenge)}</b>`
+  const extras = stop.kind === 'battle' ? ` · ${RISKS[stop.risk].name}${stop.twist ? ` · <span title="${plain(TWISTS[stop.twist].text)}">${TWISTS[stop.twist].icon} ${TWISTS[stop.twist].name}</span>` : ''}` : ''
   const ground = stop.ground && ARENA_KINDS[stop.ground]
-  const land = ground ? `<br><span class="ground" title="${ground.text}">${ground.icon} ${ground.name}${stop.region ? ` · ${REGIONS[stop.region].name}` : ''}</span>: ${describe(ground.text, { reads: ground.reads })}` : ''
+  const land = ground ? `<br><span class="ground" title="${plain(ground.text)}">${ground.icon} ${ground.name}${stop.region ? ` · ${REGIONS[stop.region].name}` : ''}</span>: ${describe(ground.text, { reads: ground.reads })}` : ''
   return `${order}${extras}${land}<br>${readChallenge(stop)}`
 }
 
@@ -178,13 +179,13 @@ function shopShelves(run: Run): { name: string; picks: Pick[] }[] {
   const card = (top: string, name: string, foot: string, sold: boolean) => `<small>${top}</small><b>${name}</b>${sold ? PURCHASED : `<small class="price">${foot}</small>`}`
   const gear = shop.wares.map(({ gear, sold }, index): Pick => {
     const price = GEAR_PRICE[gear.rarity as keyof typeof GEAR_PRICE]
-    return { key: `g${index}`, attrs: `data-ware="${index}"`, look: `gear ${gear.rarity}`, body: card(gear.rarity, gearName(gear), `${price} supplies`, sold), detail: `<p><b>${gear.name}</b>. ${describeGear(gear, held)}</p>`, go: `Tap again to buy for ${price} supplies`, block: poor(price), spent: sold }
+    return { key: `g${index}`, attrs: `data-ware="${index}"`, look: `gear ${gear.rarity}`, body: card(gear.rarity, gearName(gear), `${price} supplies`, sold) + gearDefinitions(gear), detail: `<p><b>${gear.name}</b>. ${describeGear(gear, held)}</p>`, go: `Tap again to buy for ${price} supplies`, block: poor(price), spent: sold }
   })
-  const relics = shop.relics.map(({ id, sold }, index): Pick => ({ key: `r${index}`, action: { type: 'buy', index }, look: 'relic', body: card('relic', `${relicIcon(id)} ${RELICS[id].name}`, `${RELIC_PRICE} supplies`, sold), detail: `<p><b>${RELICS[id].name}.</b> ${describe(RELICS[id].text, RELICS[id], held)}</p>`, go: `Tap again to buy for ${RELIC_PRICE} supplies`, block: poor(RELIC_PRICE), spent: sold }))
+  const relics = shop.relics.map(({ id, sold }, index): Pick => ({ key: `r${index}`, action: { type: 'buy', index }, look: 'relic', body: card('relic', `${relicIcon(id)} ${RELICS[id].name}`, `${RELIC_PRICE} supplies`, sold) + definitions(RELICS[id].text, RELICS[id]), detail: `<p><b>${RELICS[id].name}.</b> ${describe(RELICS[id].text, RELICS[id], held)}</p>`, go: `Tap again to buy for ${RELIC_PRICE} supplies`, block: poor(RELIC_PRICE), spent: sold }))
   const cards = shop.cards.map(({ id, sold }, index): Pick => {
     const { name, rarity } = CARDS[id]
     const price = CARD_PRICE[rarity]
-    return { key: `c${index}`, action: { type: 'buyCard', index }, look: `cardware ${rarity}`, body: card(`${rarity} card`, `${cardIcon(id)} ${name}`, `${price} supplies`, sold), detail: `<p><b>${name}</b>. ${describe(cardText(id), CARDS[id], held)}</p>`, go: `Tap again to add it to your deck for ${price} supplies`, block: poor(price), spent: sold }
+    return { key: `c${index}`, action: { type: 'buyCard', index }, look: `cardware ${rarity}`, body: card(`${rarity} card`, `${cardIcon(id)} ${name}`, `${price} supplies`, sold) + definitions(cardText(id), CARDS[id]), detail: `<p><b>${name}</b>. ${describe(cardText(id), CARDS[id], held)}</p>`, go: `Tap again to add it to your deck for ${price} supplies`, block: poor(price), spent: sold }
   })
   const remove: Pick = { key: 'x', attrs: 'data-remove="open"', look: 'cardware remove', body: card('service', '✂ Remove a card', `${REMOVE_PRICE} supplies`, shop.removed), detail: `<p><b>Remove a card.</b> Take 1 card out of your deck for good. Once a shop.</p>`, go: 'Tap again to pick the card', block: run.deck.length > 0 ? poor(REMOVE_PRICE) : 'No cards', spent: shop.removed }
   const medkit: Pick = { key: 'm', action: { type: 'medkit' }, look: 'medkit', body: card('medkit', '✚ Medkit', `${MEDKIT.price} supplies`, shop.medkit), detail: `<p><b>Medkit.</b> Heal ${MEDKIT.heal}. Single use. A safehouse heals to full.</p>`, go: `Tap again to pay ${MEDKIT.price} supplies`, block: wounded(run) ? poor(MEDKIT.price) : 'Full health', spent: shop.medkit }
@@ -215,7 +216,7 @@ function removal(run: Run, armed: string | null): string {
 /** An event: its scene, and the ways to meet it. */
 function eventView(run: Run): string {
   const event = EVENTS[run.event!]
-  const options = event.options.map((option, index) => button({ type: 'choose', index }, `<i>${option.quip}</i><span>${option.text}</span>`, 'card', !option.can || option.can(run)))
+  const options = event.options.map((option, index) => button({ type: 'choose', index }, `<i>${option.quip}</i><span>${describe(option.text)}</span>`, 'card', !option.can || option.can(run)))
   return `<h2><b>${event.name}</b></h2><p>${event.text}</p><div class="choices">${options.join('')}</div>`
 }
 
@@ -240,7 +241,7 @@ function mapView(run: Run, picked: number | null, armed: string | null, ware: nu
 
 function baseView(run: Run): string {
   const relics = run.relics.map((id) => `<div class="gear relic"><small>relic</small><br><b>${relicIcon(id)} ${RELICS[id].name}</b><br>${describe(RELICS[id].text, RELICS[id])}</div>`)
-  const doctrines = run.doctrines.map((id) => `<div class="gear doctrine"><small>oath</small><br><b>${DOCTRINES[id].name}</b><br>${DOCTRINES[id].text}</div>`)
+  const doctrines = run.doctrines.map((id) => `<div class="gear doctrine"><small>oath</small><br><b>${DOCTRINES[id].name}</b><br>${describe(DOCTRINES[id].text)}</div>`)
   const held = makes(run)
   return `${relics.length + doctrines.length + held.length === 0 ? '<h2>Relics and oaths the hero gains show here.</h2>' : ''}
     ${held.length > 0 ? `<h2>Your build makes</h2>${quantityChips(held, held)}` : ''}

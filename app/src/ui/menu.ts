@@ -3,7 +3,7 @@ import { CLASSES } from "../core/classes";
 import { cardName, SIGNATURES } from "../core/cards";
 import type { Run, Soldier } from "../core/run-state";
 import { places } from "./globe";
-import { badge } from "./html";
+import { badge, describe } from "./html";
 import { starterDeck } from "../core/deck";
 import { deckGrid } from "./card-face";
 import { css } from "../view/shapes";
@@ -55,7 +55,7 @@ export function recruit(run: Run, index: number): string {
       <div class="stage" aria-hidden="true"><span class="emblem">${badge(hero.cls)}</span><div class="pedestal"></div><div class="figure" style="background:${css(COLOR.human)}">${cls.name[0]}</div></div>
       <div class="who"><small class="cls">${cls.name}</small><h2 id="recruit-name">${hero.name}</h2>
       <span class="kit">${hero.gear ? `${weaponIcon(hero.gear.weapon)} ${hero.gear.name}` : "Empty hands"}</span>
-      <span class="rule">${cls.rule}</span></div>
+      <span class="rule">${describe(cls.rule, cls)}</span></div>
     </div>
     <div class="starter">${deckGrid({ ...run, hero }, undefined, starterDeck(hero.cls, hero.gear?.weapon))}</div>
     <div class="actions"><button data-back>Back</button><button class="decide" data-deploy="${index}">Deploy</button></div>

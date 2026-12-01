@@ -215,6 +215,56 @@ const commands: Record<string, Command> = {
   async hover(page, x, y) {
     await page.mouse.move(Number(x), Number(y))
   },
+  /** defines <selector> [hover|hold] [screenshot]: fails unless the mouse over each element matching, or a finger held on it, shows its definitions inside the screen, clear of it and of what its card would hit, changes nothing, and lets go. */
+  async defines(page, selector, how = 'hover', name) {
+    const size = `${page.viewportSize()?.width}x${page.viewportSize()?.height}`
+    const count = await page.locator(selector).count()
+    if (count === 0) throw new Error(`${size}: nothing matches ${selector}`)
+    const cdp = await page.context().newCDPSession(page)
+    const state = () => page.evaluate(() => JSON.stringify(debug.snapshot()) + [...document.querySelectorAll('#panel, #hand')].map((e) => e.textContent).join() + document.querySelectorAll('.on, .armed, .keep, [data-on]').length)
+    for (let i = 0; i < count; i++) {
+      const at = await page.evaluate(
+        ([selector, i]) => {
+          const host = document.querySelectorAll(selector)[Number(i)]
+          host.scrollIntoView({ block: 'nearest' })
+          const r = host.getBoundingClientRect()
+          const visible = { top: Math.max(r.top, 0), bottom: Math.min(r.bottom, innerHeight) }
+          return { x: r.left + r.width / 2, y: (visible.top + visible.bottom) / 2 }
+        },
+        [selector, String(i)],
+      )
+      const before = await state()
+      const touch = (type: 'touchStart' | 'touchEnd') => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [at] })
+      if (how === 'hold') await touch('touchStart')
+      else await page.mouse.move(at.x, at.y)
+      await page.waitForTimeout(how === 'hold' ? 600 : 50)
+      const fault = await page.evaluate(
+        ([selector, i]) => {
+          const host = document.querySelectorAll(selector)[Number(i)]
+          const panel = document.getElementById('defs')!
+          if (panel.hidden) return 'shows no definitions'
+          const p = panel.getBoundingClientRect()
+          if (p.left < 0 || p.top < 0 || p.right > innerWidth + 1 || p.bottom > innerHeight + 1) return `runs off the screen: ${JSON.stringify(p)}`
+          const words = [...host.querySelectorAll('.defs .def > b:first-child')].map((b) => b.textContent)
+          const shown = [...panel.querySelectorAll('.def > b:first-child')].map((b) => b.textContent)
+          if (words.join() !== shown.join()) return `defines ${shown.join()}, not ${words.join()}`
+          const card = (host as HTMLElement).dataset.card
+          const targets = card === undefined ? [] : debug.targets(Number(card)).map(({ x, y }) => ({ left: x - 16, right: x + 16, top: y - 24, bottom: y + 16 }))
+          const hidden = [host.getBoundingClientRect(), ...targets].findIndex((r) => p.left < r.right - 1 && p.right > r.left + 1 && p.top < r.bottom - 1 && p.bottom > r.top + 1)
+          if (hidden >= 0) return hidden === 0 ? 'covers its card' : 'covers its target'
+          return null
+        },
+        [selector, String(i)],
+      )
+      if (name && (i === 0 || fault)) await commands.screenshot(page, name)
+      if (how === 'hold') await touch('touchEnd')
+      else await page.mouse.move(0, 0)
+      await page.waitForTimeout(50)
+      if (fault) throw new Error(`${size}: ${selector} #${i} ${fault}`)
+      if ((await state()) !== before) throw new Error(`${size}: reading ${selector} #${i} changed the game`)
+      if (await page.evaluate(() => !document.getElementById('defs')!.hidden)) throw new Error(`${size}: ${selector} #${i} keeps its definitions up`)
+    }
+  },
   /** wait <ms>: lets a glide or animation finish. */
   wait: (page, ms) => page.waitForTimeout(Number(ms)),
   /** screenshot <name>: saves a PNG and returns its path. */

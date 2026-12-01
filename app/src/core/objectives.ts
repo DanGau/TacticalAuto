@@ -16,10 +16,10 @@ const GOAL_ORDERS: Record<Goal, string> = {
 export const THREATS: Record<ChallengeId, string> = {
   slog: 'Swamp, shooters scattered.',
   firingLine: 'Snipers on a ridge.',
-  ironWall: 'Heavy Armor.',
+  ironWall: 'Heavy [Armor].',
   swarm: 'Swarm.',
   scattered: 'Scattered sentries, on a clock.',
-  bigOne: 'Armored giant.',
+  bigOne: 'A giant with heavy [Armor].',
   killBox: 'Hot landing.',
 }
 

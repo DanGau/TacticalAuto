@@ -18,6 +18,8 @@ export type { Bulk }
 export const GRID = 96
 /** A battle still running at this beat ends as a draw. */
 export const MAX_BEATS = 3000
+/** Damage a unit knocked into something takes, and so does an alien it slams into. */
+export const SLAM_DAMAGE = 1
 /** Damage a crit adds. */
 export const CRIT_BONUS = 2
 /** Tiles within which a soldier with line of sight reveals an alien. */
@@ -89,6 +91,8 @@ export const PSI_BACKLASH_REACH = 3
 export const SPAWN_EVERY = 2
 /** What Weak takes off a hit, and what relics are worth; relics.ts says what each does. */
 export const SUPPRESS_DAMAGE = 1
+/** The share of a hit Weak takes off, if more than SUPPRESS_DAMAGE. */
+export const WEAK_SHARE = 1 / 4
 export const FEAST_HEAL = 2
 export const PHOENIX_HEALTH = 5
 /** Own turns a cloak lasts unbroken, and the damage an attack out of cloak adds. */

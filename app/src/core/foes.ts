@@ -16,7 +16,7 @@ const rules = {
   farthest: { tag: 'Farthest', rank: (foe, hero) => -distance(hero, foe) },
   weakest: { tag: 'Lowest HP', rank: (foe) => foe.hp },
   strongest: { tag: 'Highest HP', rank: (foe) => -foe.hp },
-  crowded: { tag: 'Most adjacent', rank: (_foe, _hero, caught) => -caught },
+  crowded: { tag: 'Most Adjacent', rank: (_foe, _hero, caught) => -caught },
   marked: { tag: 'Marked', only: (foe) => foe.mark > 0 },
   burning: { tag: 'Burning', only: (foe) => foe.burn > 0 },
   any: { tag: 'Any' },

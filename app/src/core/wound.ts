@@ -107,9 +107,6 @@ export function moved(battle: Battle, unit: Unit, events: GameEvent[]): void {
 /** Damage a booming charge does to a target that moves. */
 export const BOOM_DAMAGE = 3
 
-/** Damage a unit knocked into something takes, and so does an alien it slams into. */
-export const SLAM_DAMAGE = 1
-
 /** Heals `unit` up to `amount`, to its full health and, for a `capped` source, to what TUNING.healCap, or the cap given, leaves it this battle; says the gain. */
 export function mend(unit: Unit, amount: number, effect: Effect, events: GameEvent[], capped: boolean | number = true): void {
   const cap = capped === true ? TUNING.healCap : capped

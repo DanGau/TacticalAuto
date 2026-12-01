@@ -6,6 +6,7 @@ import { type Run } from '../core/run-state'
 import { type Report } from '../core/run-state'
 import { makes } from '../core/hero'
 import { battlePage, runSummary } from './summary'
+import { installDefs } from './defs'
 import { installTips } from './tip'
 import { acquired, choice, loot, modal, stopReport } from './aftermath'
 import { ALIENS } from '../core/aliens'
@@ -14,17 +15,21 @@ import { CHALLENGES } from '../core/challenges'
 import { type Battle, CHRONO_EVERY } from '../core/battle'
 import { HOLD_ROUNDS } from '../core/goals'
 import { missionOrder, THREATS } from '../core/objectives'
-import { button, describe, STOP_NAMES } from './html'
+import { button, describe, rich, STOP_NAMES } from './html'
 import { CARDS } from '../core/cards'
 import { DRAW, ENERGY, targetsOf } from '../core/turn'
 import { handPanel } from './hand'
 import { ARENA_KINDS } from '../core/arena-kinds'
+import { plain } from '../core/keywords'
 import { QUANTITIES } from '../core/quantities'
 import { pickCard, type Pick } from './cards'
 import { alienBlock } from './sheet'
 import { overworld, type Tab } from './overworld'
 import { drift, glide, viewNow } from './globe'
 import { collapse, deploy, expand } from './select'
+
+/** Screen pixels about a unit's middle its picture takes. */
+const BODY = 24
 
 /** How long the helicopter takes to fly between stops, in milliseconds. */
 const FLIGHT_MS = 1100
@@ -48,23 +53,23 @@ function status(run: Run): string {
 
 /** The hero's count toward Chrono Coil's Energy. */
 function counts(run: Run, battle: Battle): string {
-  return run.relics.includes('chrono') ? ` · Chrono Coil: turn ${(battle.round % CHRONO_EVERY) + 1} of ${CHRONO_EVERY}` : ''
+  return run.relics.includes('chrono') ? ` · Chrono Coil: turn ${((battle.round + CHRONO_EVERY - 1) % CHRONO_EVERY) + 1} of ${CHRONO_EVERY}` : ''
 }
 
 /** Before the landing: the ground, what the battle tests, the twist, the aliens, and the rule of the turn. */
 function drop(run: Run, battle: Battle, armed: string | null): string {
-  const twist = battle.twist ? `<p title="${TWISTS[battle.twist].text}">${TWISTS[battle.twist].icon} <b>${TWISTS[battle.twist].name}</b></p>` : ''
-  const test = battle.challenge ? `<h2 class="challenge" title="${CHALLENGES[battle.challenge].test}">${CHALLENGES[battle.challenge].icon} ${THREATS[battle.challenge]}</h2>` : ''
+  const twist = battle.twist ? `<p title="${plain(TWISTS[battle.twist].text)}">${TWISTS[battle.twist].icon} <b>${TWISTS[battle.twist].name}</b></p>` : ''
+  const test = battle.challenge ? `<h2 class="challenge" title="${plain(CHALLENGES[battle.challenge].test)}">${CHALLENGES[battle.challenge].icon} ${rich(THREATS[battle.challenge])}</h2>` : ''
   const clock = battle.deadline !== null ? `<p>⏱️ Reinforcements arrive in round ${battle.deadline}.</p>` : ''
-  const hint = `Each turn the hero moves on its own, then draws ${DRAW} cards and gains ${ENERGY} Energy.`
-  return `${groundOf(run, battle)}${test}${clock}${twist}${foes(battle, armed)}<p class="auto">${hint}</p>${button({ type: 'enter' }, 'Deploy', 'primary', true)}`
+  const hint = `Each turn the hero moves on its own, then draws ${DRAW} cards and gains ${ENERGY} [Energy].`
+  return `${groundOf(run, battle)}${test}${clock}${twist}${foes(battle, armed)}<p class="auto">${rich(hint)}</p>${button({ type: 'enter' }, 'Deploy', 'primary', true)}`
 }
 
 /** The ground scouted: its name and what it does, and which of what the hero's build makes it multiplies. */
 function groundOf(run: Run, battle: Battle): string {
   const ground = ARENA_KINDS[battle.arenaKind]
   const yours = ground.reads.filter((q) => makes(run).includes(q)).map((q) => `${QUANTITIES[q].icon} ${QUANTITIES[q].name}`)
-  return `<h2 class="challenge ground" title="${ground.text}">${ground.icon} ${ground.name}</h2><p class="ground-text">${describe(ground.text, { reads: ground.reads })}${yours.length > 0 ? ` <b>${yours.join(' and ')} pays here.</b>` : ''}</p>`
+  return `<h2 class="challenge ground" title="${plain(ground.text)}">${ground.icon} ${ground.name}</h2><p class="ground-text">${describe(ground.text, { reads: ground.reads })}${yours.length > 0 ? ` <b>${yours.join(' and ')} pays here.</b>` : ''}</p>`
 }
 
 /** The encounter: each alien kind on the deploy screen and how many; tapped, its stat block. Burrowers stay hidden. */
@@ -79,13 +84,20 @@ function foes(battle: Battle, armed: string | null): string {
   return `<div class="foes">${picks.map((p) => pickCard(p, armed)).join('')}</div>${open ? open.detail : ''}`
 }
 
-/** Turns clicks into actions and hands them to `act`. */
-export function createUi(act: (action: Action) => void): Ui {
+/** Turns clicks into actions and hands them to `act`; `at` is where a unit shows on the screen. */
+export function createUi(act: (action: Action) => void, at: (id: number) => { x: number; y: number } | null): Ui {
   const statusLine = document.getElementById('status')!
   const overlay = document.getElementById('panel')!
   installTips(overlay)
   const dropPanel = document.getElementById('drop')!
   const handEl = document.getElementById('hand')!
+  // A hand card's definitions hide neither the units on the board nor the buttons over the hand.
+  installDefs((host) => {
+    if (!host.dataset.card || !shown?.battle) return []
+    const spots = shown.battle.units.filter((u) => u.revealed).map((u) => at(u.id))
+    const bodies = spots.filter((p) => p !== null).map(({ x, y }) => ({ left: x - BODY, right: x + BODY, top: y - 2 * BODY, bottom: y + BODY }))
+    return [...bodies, ...[...handEl.querySelectorAll('.targets, .hbar')].map((e) => e.getBoundingClientRect())]
+  })
   let choosing: Battle | null = null
   /** The Any card of the hand the player picked, waiting for its target. */
   let aiming: Battle['pile']['hand'][number] | null = null
@@ -212,7 +224,7 @@ export function createUi(act: (action: Action) => void): Ui {
   handEl.addEventListener('click', (e) => {
     const target = (e.target as HTMLElement).closest('button')
     const battle = shown?.battle
-    if (!target || target.disabled || !battle) return
+    if (!target || target.disabled || target.ariaDisabled === 'true' || !battle) return
     if (target.dataset.end !== undefined) {
       aiming = null
       return act({ type: 'endTurn' })

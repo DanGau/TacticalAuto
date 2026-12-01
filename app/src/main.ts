@@ -5,6 +5,7 @@ import type { GameEvent } from './core/combat-event'
 import { createRun } from './core/run'
 import { type Run } from './core/run-state'
 import { step } from './core/step'
+import { targetsOf } from './core/turn'
 import { awaiting } from './core/combat'
 import { brief } from './ui/briefing'
 import { introduce, newcomers } from './ui/intro'
@@ -54,6 +55,8 @@ export interface Debug {
   watch(n: number): Promise<void>
   /** Runs `code` with `state` bound to the live run, shows the result, and returns the state. */
   edit(code: string): Run
+  /** Where the aliens the card at `index` of the hand would hit show in the window. */
+  targets(index: number): { x: number; y: number }[]
   /** Plays the deploy screen's intro in full. */
   brief(): void
 }
@@ -95,7 +98,7 @@ function act(action: Action): Result {
   return result
 }
 
-const ui = createUi(act)
+const ui = createUi(act, view.placeOf)
 // A tap on an alien on the board plays the card picked at it.
 view.canvas.addEventListener('click', (e) => {
   const id = view.unitAt(e.clientX, e.clientY)
@@ -130,6 +133,7 @@ window.debug = {
     void show([], false)
     return structuredClone(state)
   },
+  targets: (index) => targetsOf(state.battle!, state.battle!.pile.hand[index]).flatMap((u) => view.placeOf(u.id) ?? []),
   brief() {
     if (state.battle?.phase === 'deploy') void brief(view, state.battle, missionOrder(state), true)
   },

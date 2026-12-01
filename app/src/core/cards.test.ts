@@ -15,7 +15,7 @@ const at = (id: CardId, over: object[], effects: Parameters<typeof arena>[0] = [
 
 test('a card has a target condition, and opens with it, exactly when it is aimed', () => {
   expect(CARD_IDS.filter((id) => aimed(id) !== !!CARDS[id].foe)).toEqual([])
-  for (const id of CARD_IDS.filter(aimed)) expect(cardText(id).startsWith(`${FOES[CARDS[id].foe!].tag}: `), id).toBe(true)
+  for (const id of CARD_IDS.filter(aimed)) expect(cardText(id).startsWith(`[${FOES[CARDS[id].foe!].tag}]: `), id).toBe(true)
 })
 
 test('only rare cards hit any alien', () => {
@@ -51,7 +51,7 @@ test('an alien out of range, unseen or cloaked is passed over', () => {
 
 test('with no alien its condition fits, a card says so and is refused', () => {
   const { battle, aliens } = at('ignite', [])
-  expect(whyNot(battle, 0, null)).toBe('No Burning alien in range 6.')
+  expect(whyNot(battle, 0, null)).toBe('No [Burning] alien in range 6.')
   aliens[1].burn = 1
   expect(whyNot(battle, 0, null)).toBeNull()
   expect(whyNot(battle, 0, aliens[0].id)).toBe('Not its target.')

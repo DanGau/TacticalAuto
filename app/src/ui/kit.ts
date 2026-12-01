@@ -1,6 +1,7 @@
 // A hero's kit grouped by where each part comes from, each tagged as battle callouts tag it; shown on hovering or tapping a hero.
 import { DOCTRINES } from '../core/doctrines'
 import { EFFECTS } from '../core/gear'
+import { plain } from '../core/keywords'
 import { RELICS } from '../core/relics'
 import { relicIcon } from './relic-icons'
 import { weaponIcon } from './weapon-icons'
@@ -31,7 +32,7 @@ export function kitOf(run: Run, hero: Soldier): [SrcKind, { name: string; text: 
 /** A hero's kit as a card. */
 export const kitCard = (run: Run, hero: Soldier) =>
   `<b>${hero.name}</b>${kitOf(run, hero)
-    .map(([kind, parts]) => `<div class="kit-row"><small>${kind}</small>${parts.map((p) => tag(kind, p.name, p.text)).join(' ')}</div>`)
+    .map(([kind, parts]) => `<div class="kit-row"><small>${kind}</small>${parts.map((p) => tag(kind, p.name, plain(p.text))).join(' ')}</div>`)
     .join('')}`
 
 /** Shows the kit of the hero under the pointer, or tapped, in battle. */

@@ -8,7 +8,7 @@ import type { GameEvent } from './combat-event'
 import { distance } from './grid'
 import { TUNING } from './tuning'
 import { beginTurn, draw, endTurn, intents, resolve, targetsOf, whyNot } from './turn'
-import { SLAM_DAMAGE } from './wound'
+import { SLAM_DAMAGE } from './battle'
 
 /** Plays `id` at `target` from a fresh hand of it alone, with Energy to spare. */
 function play(battle: Battle, id: CardId, target: number | null = null, level = 1): GameEvent[] {

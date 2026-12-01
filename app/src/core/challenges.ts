@@ -3,7 +3,6 @@ import type { AlienKind } from './aliens'
 import type { Stats } from './battle'
 import type { Goal } from './goals'
 import { randomInt } from './rng'
-import { MIRE_COST } from './grid'
 
 /** What a battle tests. It shapes the ground and the aliens, and shows on the Flight map and the deploy screen. */
 export type ChallengeId = 'slog' | 'firingLine' | 'ironWall' | 'swarm' | 'scattered' | 'bigOne' | 'killBox'
@@ -13,12 +12,12 @@ export type ChallengeId = 'slog' | 'firingLine' | 'ironWall' | 'swarm' | 'scatte
  * `grim`: the alien force, by leg and then by rung, each rung harder; the hub reads the last leg's.
  */
 export const CHALLENGES: Record<ChallengeId, { name: string; icon: string; test: string; volley?: true; grim: number[][] }> = {
-  slog: { name: 'Slog', icon: '🌿', test: `Small groups of shooters across a swamp fire from the start. Mire costs ${MIRE_COST + 1}× move.`, volley: true, grim: [[2, 3, 4], [3, 4, 6], [5, 7, 8]] },
-  firingLine: { name: 'Firing Line', icon: '🎯', test: 'Long-range shooters on a ridge fire from the start.', volley: true, grim: [[2, 3, 4], [3, 4, 5], [4, 6, 7]] },
-  ironWall: { name: 'Iron Wall', icon: '🧱', test: 'Heavy Armor shrugs off small hits.', grim: [[2, 3, 4], [4, 6, 8], [7, 9, 11]] },
+  slog: { name: 'Slog', icon: '🌿', test: 'Small groups of shooters across [Mire] attack from the start.', volley: true, grim: [[2, 3, 4], [3, 4, 6], [5, 7, 8]] },
+  firingLine: { name: 'Firing Line', icon: '🎯', test: 'Long-range shooters on a ridge attack from the start.', volley: true, grim: [[2, 3, 4], [3, 4, 5], [4, 6, 7]] },
+  ironWall: { name: 'Iron Wall', icon: '🧱', test: 'Heavy [Armor] shrugs off small hits.', grim: [[2, 3, 4], [4, 6, 8], [7, 9, 11]] },
   swarm: { name: 'Swarm', icon: '🐜', test: 'Aliens flood in from every side.', grim: [[8, 12, 16], [14, 18, 22], [20, 24, 30]] },
   scattered: { name: 'Scattered', icon: '🗺️', test: 'Sentries stand far apart. When the clock runs out, reinforcements arrive.', grim: [[8, 12, 16], [12, 16, 20], [16, 20, 24]] },
-  bigOne: { name: 'Big One', icon: '👹', test: 'A huge alien with heavy Armor, and escorts.', grim: [[1, 1, 2], [2, 3, 3], [3, 4, 5]] },
+  bigOne: { name: 'Big One', icon: '👹', test: 'A huge alien with heavy [Armor], and escorts.', grim: [[1, 1, 2], [2, 3, 3], [3, 4, 5]] },
   killBox: { name: 'Kill Box', icon: '💥', test: 'Land adjacent to a packed cluster that strikes first.', grim: [[3, 5, 6], [6, 8, 10], [9, 12, 15]] },
 }
 

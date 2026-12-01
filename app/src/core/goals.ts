@@ -32,7 +32,7 @@ export const RESCUE_QUORUM = 1
 /** `from` is the leg a goal is first drawn on: a fresh hero meets no hold or assassination. */
 export const GOALS: Record<Goal, { name: string; text: string; reward: string; force: number; weight: number; from: number }> = {
   cross: { name: 'Break Through', text: 'Reach the extraction zone.', reward: 'supplies and gear', force: 2, weight: 3, from: 0 },
-  assassinate: { name: 'Takedown', text: 'Kill the commander at the far end. It has Armor and guards, and blinks away when hurt. Its death routs the rest.', reward: 'supplies and rare gear', force: -3, weight: 1, from: 1 },
+  assassinate: { name: 'Takedown', text: 'Kill the commander at the far end. It has [Armor] and guards, and blinks away when hurt. Its death routs the rest.', reward: 'supplies and rare gear', force: -3, weight: 1, from: 1 },
   hold: { name: 'Hold the Uplink', text: `Reach the uplink. Hold its zone for ${HOLD_ROUNDS} rounds.`, reward: 'a relic, no gear', force: -6, weight: 1, from: 1 },
   rescue: {
     name: 'Rescue',

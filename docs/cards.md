@@ -16,26 +16,18 @@ With an alien in the fight, the hero walks toward the nearest tile from which it
 
 ## Intents
 
-Over each engaged alien its intent shows, as in Slay the Spire: **Attack** with the damage it would deal and its target, **Ability** for a power such as a psion's panic, or **Move** when it has no shot. Intents read the board as it stands and change as cards move the hero or the aliens. An alien whose target is out of its reach when its turn comes does not attack. So a card that moves the hero out of reach, or knocks an alien away, answers an intent as Block does.
+Over each engaged alien its intent shows, as in Slay the Spire: **Attack** with the damage it would deal and its target, **Panic** or **Hatch** for a power, or **Move** when it has no shot. Intents read the board as it stands and change as cards move the hero or the aliens. An alien whose target is out of its reach when its turn comes does not attack. So a card that moves the hero out of reach, or knocks an alien away, answers an intent as Block does.
 
 ## Card types
 
-- **Target.** A card that hits an alien opens with whom it hits ("Highest HP: Deal 12 damage."), and plays at once on that alien, the nearest of equals. Only those in range and line of sight count. Conditions are assigned in `core/cards.ts`: shotguns hit the nearest, snipers the highest HP or farthest, executes the lowest HP, areas where most aliens are caught. **Marked** and **Burning** need one. **Any**, on rare cards only, lets the player pick. Before it is played, each card names its target, and each alien shows the hand slots that would hit it (⌖ 1 3).
+- **Target.** A card that hits an alien opens with whom it hits ("**Highest HP**: Deal 12 damage."), and plays at once on that alien, the nearest of equals. Only those in range and line of sight count. Conditions are assigned in `core/cards.ts`: shotguns hit the nearest, snipers the highest HP or farthest, executes the lowest HP, areas where most aliens are caught. **Marked** and **Burning** need one. **Any**, on rare cards only, lets the player pick. Before it is played, each card names its target, and each alien shows the hand slots that would hit it (⌖ 1 3).
 - **Attack.** Deals damage to an alien. It needs a target in range and line of sight from where the hero stands. With none, the card is greyed and says why ("No target in range 1."). A card with **Move** reaches a target within its move plus its range, stepping first.
 - **Skill.** Block, moves, draw, Energy, healing and the like.
 - **Power.** Lasts the battle. Most lend a gear or relic effect to every attack, so the quantities below come from Powers.
 
 ## Keywords
 
-- **Block** absorbs damage until the hero's next turn.
-- **Move** N: step up to N tiles. Toward the target if the card has one, else to the tile with a shot at the most aliens, nearest where the hero heads on its own. A card that only moves takes no target and plays at once.
-- **Retreat** N: step up to N tiles away from the aliens, to the tile where their intents deal least.
-- **Aim** N: the next attack's first hit deals N more.
-- **Knockback** N, **Pull** N: drive the target away from the hero, or toward it. Into a wall, object or alien is an **Impact**; off a ledge or into a chasm is a fall.
-- **Burn**, **Chill**, **Mark**, **Crit**, **Overkill**, **Armor**: the combo quantities, as [combos](combos.md) tells, with their cancellations and bridges.
-- **Turret**: end of turn, deal 2 damage to the alien on its tile.
-- **Turret**: end of turn, deal 2 damage to the alien on its tile.
-- **Exhaust**, **Retain**: above.
+Each mechanic a card can have is a keyword, defined once in `core/keywords.ts`; [text style](text-style.md) says how text names it. Hovering a card, or holding a finger on it, shows its keywords' definitions beside it, in hand, rewards, shop, deck and hero view. A hold never plays the card, and the panel hides neither the card nor its target.
 
 ## The deck
 

@@ -45,6 +45,8 @@ export interface View {
   frame(ms: number): Promise<void>
   /** The unit drawn under a point of the window, if any. */
   unitAt(x: number, y: number): number | null
+  /** Where a unit drawn shows in the window, if it is. */
+  placeOf(id: number): { x: number; y: number } | null
 }
 
 export async function createView(): Promise<View> {
@@ -113,6 +115,7 @@ export async function createView(): Promise<View> {
   return {
     canvas,
     unitAt: (x, y) => s.unitAt(x, y),
+    placeOf: (id) => s.placeOf(id),
     turn(yaw) {
       if (yaw !== undefined) deployTurn = yaw
       return turnOf()

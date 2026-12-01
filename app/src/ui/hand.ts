@@ -12,7 +12,7 @@ const nameOf = (u: Unit) => (u.kind ? ALIENS[u.kind].name : 'Alien')
 /** Why the card at `index` cannot be played at any target now, or null if it can. */
 export function blocked(battle: Battle, index: number): string | null {
   const card = battle.pile.hand[index]
-  if (costOf(card) > battle.energy) return 'Not enough Energy.'
+  if (costOf(card) > battle.energy) return 'Not enough [Energy].'
   if (!aimed(card.id)) return null
   return whyNot(battle, index, targetsOf(battle, card)[0]?.id ?? null)
 }
@@ -27,7 +27,7 @@ export function handPanel(run: Run, battle: Battle, picked: number | null): stri
       const hit = mine && !why ? targetsOf(battle, card) : []
       const line = why ?? (hit.length === 0 ? '' : CARDS[card.id].foe === 'any' ? 'Tap an alien.' : `⌖${i + 1} ${nameOf(hit[0])} ❤${hit[0].hp}`)
       const state = [i === picked ? 'on' : '', why ? 'inert' : ''].filter(Boolean).join(' ')
-      return cardFace(run, card, { attrs: `data-card="${i}"${mine && !why ? '' : ' disabled'}`, line, state })
+      return cardFace(run, card, { attrs: `data-card="${i}"${mine && !why ? '' : ' aria-disabled="true"'}`, line, state })
     })
     .join('')
   const targets =

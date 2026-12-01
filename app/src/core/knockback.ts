@@ -1,10 +1,10 @@
 // Driving a unit back, and what it hits or falls from: a ledge, a window, or the edge of the world.
 import { fx, srcOf } from './sources'
-import { BURN_STACKS, CHILL_FREEZE, CHILL_SLIDE, GRID, type Battle, type Effect, type Tile, type Unit } from './battle'
+import { BURN_STACKS, CHILL_FREEZE, CHILL_SLIDE, GRID, SLAM_DAMAGE, type Battle, type Effect, type Tile, type Unit } from './battle'
 import type { GameEvent } from './combat-event'
 import { blocked, CLIFF, distance, edgeBetween, freeTilesNear, heightAt, onGrid, unitAt, unwalled, walks } from './grid'
 import { fireproof, foeHas, has, onTile } from './fighters'
-import { SLAM_DAMAGE, wound } from './wound'
+import { wound } from './wound'
 import { chillUnit, displaced, fell, kindle, slammed, strikerOf } from './stacks'
 import { CRYO_KNOCK } from './classes'
 

@@ -14,7 +14,7 @@ import type { ClassId } from "../core/classes";
 import { type Mission } from "../core/run-state";
 import { type StopKind } from "../core/run-state";
 import { THREAT_MAX } from "../core/progress";
-import { KEYWORDS } from "../core/keywords";
+import { KEYWORD_OF, KEYWORDS, keywordsIn, marked, plain } from "../core/keywords";
 
 /** A button that performs `action` when clicked. */
 export const button = (
@@ -43,7 +43,7 @@ export const STOP_NAMES: Record<StopKind | Mission["kind"], string> = {
 
 /** A soldier's health as a red bar and a count, and the armor it starts each fight with as a yellow bar after it. */
 export const healthBar = (hp: number, max: number, armor = 0) =>
-  `<div class="health" title="${hp} of ${max} HP${armor > 0 ? `. ${armor} Armor: ${QUANTITIES.armor.text}` : ""}">♥ ${hp}/${max}${armor > 0 ? ` <span class="armor">⛨ ${armor}</span>` : ""}<div class="bar"><div style="width: ${(100 * hp) / (max + armor)}%"></div><div class="armor" style="left: ${(100 * max) / (max + armor)}%; width: ${(100 * armor) / (max + armor)}%"></div></div></div>`;
+  `<div class="health" title="${hp} of ${max} HP${armor > 0 ? `. ${armor} Armor: ${plain(QUANTITIES.armor.text)}` : ""}">♥ ${hp}/${max}${armor > 0 ? ` <span class="armor">⛨ ${armor}</span>` : ""}<div class="bar"><div style="width: ${(100 * hp) / (max + armor)}%"></div><div class="armor" style="left: ${(100 * max) / (max + armor)}%; width: ${(100 * armor) / (max + armor)}%"></div></div></div>`;
 
 const BADGES: Record<ClassId, string> = {
   assault: "⚔️",
@@ -86,7 +86,7 @@ const statText = (stats: Partial<Stats>) =>
     .map((key) => STAT_TEXT[key](stats[key]!))
     .join(", ");
 
-/** A piece of gear's special, as plain text: its effect. Its numbers are its type's tip. */
+/** A piece of gear's special: its effect. Its numbers are its type's tip. */
 export const gearText = (gear: Gear): string => (gear.effect ? sentence(EFFECTS[gear.effect].text) : "");
 
 /** A piece of gear's numbers: its weapon's stat changes, then its mod's. */
@@ -116,49 +116,21 @@ const tip = (label: string, text: string) =>
 
 /** A quantity's chip: its icon and name, lit if the hero makes it, explained on hover. */
 const quantityChip = (q: Quantity, held = false) =>
-  `<span class="kw ${q} ${held ? "held" : ""}" title="${QUANTITIES[q].name}: ${QUANTITIES[q].text}">${QUANTITIES[q].icon} ${QUANTITIES[q].name}</span>`;
+  `<span class="kw ${q} ${held ? "held" : ""}" title="${QUANTITIES[q].name}: ${plain(QUANTITIES[q].text)}">${QUANTITIES[q].icon} ${QUANTITIES[q].name}</span>`;
 
 /** A quantity something shrugs off: its icon struck through, explained on hover. */
 export const resistChip = (q: Resist) =>
-  `<span class="kw ${q} resist" title="Resists ${QUANTITIES[q].name}: ${sentence(RESISTS[q])}">${QUANTITIES[q].icon}</span>`;
+  `<span class="kw ${q} resist" title="Resists ${QUANTITIES[q].name}: ${plain(sentence(RESISTS[q]))}">${QUANTITIES[q].icon}</span>`;
 
 /** A Guardian's exam: its icon, explained on hover with what answers it. */
 export const examChip = (exam: Exam) =>
-  `<span class="kw exam" title="${EXAMS[exam].name}: ${sentence(EXAMS[exam].text)} Answer: ${sentence(EXAMS[exam].answer)}">${EXAMS[exam].icon} ${EXAMS[exam].name}</span>`;
+  `<span class="kw exam" title="${EXAMS[exam].name}: ${plain(`${sentence(EXAMS[exam].text)} Answer: ${sentence(EXAMS[exam].answer)}`)}">${EXAMS[exam].icon} ${EXAMS[exam].name}</span>`;
 
 /** Ends `text` in a full stop unless it has one. */
 export const sentence = (text: string) => (/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
 
-/** Each keyword's inflections as text writes them, beside its glossary name. */
-const INFLECTIONS: Record<string, string[]> = {
-  Burn: ["Burning", "Burns", "Burned"],
-  Chill: ["Chilled", "Chills"],
-  Freeze: ["Frozen", "Freezes"],
-  Mark: ["Marked", "Marks"],
-  Displace: ["Displaced", "Displacing", "Displaces"],
-  Crit: ["Crits"],
-  Kill: ["Kills"],
-  Root: ["Rooted", "Roots"],
-  Stun: ["Stunned"],
-  Panic: ["Panicked"],
-  Surprise: ["Surprised"],
-  Cloak: ["Cloaked"],
-  Thaw: ["Thaws", "Thawed"],
-  Quench: ["Quenched"],
-  Impact: ["Impacts"],
-};
-/** Every keyword word to the glossary name it stands for. */
-const KEYWORD_OF = new Map<string, string>(
-  Object.keys(KEYWORDS).flatMap((name) => [[name, name], ...(INFLECTIONS[name] ?? []).map((w) => [w, name])] as [string, string][]),
-);
-const KEYWORD_PATTERN = new RegExp(
-  `\\b(${[...KEYWORD_OF.keys()].sort((a, b) => b.length - a.length).join("|")})\\b`,
-  "g",
-);
-/** Each quantity by its glossary name. */
-const QUANTITY_OF = new Map(
-  (Object.keys(QUANTITIES) as Quantity[]).map((q) => [QUANTITIES[q].name, q]),
-);
+/** Each quantity by its keyword. */
+const QUANTITY_OF = new Map((Object.keys(QUANTITIES) as Quantity[]).map((q) => [QUANTITIES[q].name, q]));
 
 /** The cancellations a flow's quantities take part in: those it bridges, and those whose half it makes. */
 const cancelsOf = (flow: Flow & { bridge?: Cancel }): Cancel[] =>
@@ -166,34 +138,28 @@ const cancelsOf = (flow: Flow & { bridge?: Cancel }): Cancel[] =>
     (id) => flow.bridge === id || !!flow.makes?.some((q) => (CANCELS[id].pair as readonly Quantity[]).includes(q)),
   );
 
-/**
- * A description as Slay the Spire writes a card: each keyword in it bold and coloured in place, lit if the hero makes it,
- * and on hover a box beside it defining every keyword it names, makes or reads, and each cancellation it is part of.
- */
-export function describe(
-  text: string,
-  flow: Flow & { bridge?: Cancel } = {},
-  held: Quantity[] = [],
-): string {
-  const named = new Set<string>([...(flow.makes ?? []), ...(flow.reads ?? [])].map((q) => QUANTITIES[q].name));
-  for (const id of cancelsOf(flow)) named.add(CANCELS[id].name);
-  const rich = text.replace(KEYWORD_PATTERN, (word) => {
-    const name = KEYWORD_OF.get(word)!;
-    named.add(name);
-    const q = QUANTITY_OF.get(name);
-    return `<b class="kwi ${q ?? "term"} ${q && held.includes(q) ? "held" : ""}">${KEYWORDS[name].icon ?? ""}${word}</b>`;
+/** `text` with each keyword in it highlighted, lit if it is a quantity in `held`. */
+export const rich = (text: string, held: Quantity[] = []) =>
+  marked(text, (word) => {
+    const q = QUANTITY_OF.get(KEYWORD_OF.get(word)!);
+    return `<b class="kwi${q && held.includes(q) ? " held" : ""}">${word}</b>`;
   });
-  const defs = [...named].map((name) => {
-    const q = QUANTITY_OF.get(name);
-    const cancel = Object.entries(CANCELS).find(([, c]) => c.name === name)?.[0] as Cancel | undefined;
-    const kw = KEYWORDS[name];
-    const head = `${kw.icon ? `${kw.icon} ` : ""}${name}`;
-    return cancel
-      ? `<span class="def cancel"><b>${head}</b>${kw.text}${flow.bridge === cancel ? " This relic turns it into a payoff." : ""}</span>`
-      : `<span class="def"><b class="kwi ${q ?? "term"}">${head}</b>${kw.text}</span>`;
-  });
+
+/** A description, each keyword highlighted; and, hidden for defs.ts to show, the definition of each it names and of each cancellation it is part of. */
+export function describe(text: string, flow: Flow & { bridge?: Cancel } = {}, held: Quantity[] = []): string {
   // One span, so a flex card keeps the sentence on one line.
-  return `<span>${rich}</span>${defs.length > 0 ? `<span class="defs">${defs.join("")}</span>` : ""}`;
+  return `<span>${rich(text, held)}</span>${definitions(text, flow)}`;
+}
+
+/** The definitions of a description, hidden for defs.ts to show. */
+export function definitions(text: string, flow: Flow & { bridge?: Cancel } = {}): string {
+  const bridged = flow.bridge && CANCELS[flow.bridge].name;
+  const names = new Set([...keywordsIn(text), ...cancelsOf(flow).map((id) => CANCELS[id].name)]);
+  const defs = [...names].map((name) => {
+    const { icon, text } = KEYWORDS[name];
+    return `<span class="def"><b class="kwi">${icon ? `${icon} ` : ""}${name}</b>${rich(text)}${name === bridged ? " This turns it into a payoff." : ""}</span>`;
+  });
+  return defs.length > 0 ? `<span class="defs" hidden>${defs.join("")}</span>` : "";
 }
 
 /** Quantity chips; one the hero makes, in `held`, is lit. */
@@ -204,11 +170,14 @@ export const quantityChips = (qs: Quantity[] = [], held: Quantity[] = []) =>
 
 /** An alien kind's name, its rules on hover, and what it resists. */
 export const alienName = (kind: AlienKind, label = ALIENS[kind].name) =>
-  `${tip(label, ALIENS[kind].text)}${ALIENS[kind].resists.map(resistChip).join("")}`;
+  `${tip(label, plain(ALIENS[kind].text))}${ALIENS[kind].resists.map(resistChip).join("")}`;
 
 /** What a piece of gear does, its keywords coloured and defined. */
 export const describeGear = (gear: Gear, held: Quantity[] = []) =>
   describe(gearText(gear), gear.effect ? EFFECTS[gear.effect] : {}, held);
+
+/** The definitions of what a piece of gear does. */
+export const gearDefinitions = (gear: Gear) => definitions(gearText(gear), gear.effect ? EFFECTS[gear.effect] : {});
 
 /** A piece of gear as a card's contents: rarity, name and special. */
 export function gearCard(gear: Gear, held: Quantity[] = []): string {
