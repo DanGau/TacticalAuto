@@ -35,8 +35,11 @@ export function spotFor(w: number, h: number, screen: { w: number; h: number }, 
   return best
 }
 
-/** Shows definitions over the page; `keepClear` gives the screen boxes the panel for a host must not hide. */
-export function installDefs(keepClear: (host: HTMLElement) => Box[]): void {
+/**
+ * Shows definitions over the page; `keepClear` gives the screen boxes the panel for a host must not hide. While
+ * `quiet`, only a finger held on a host shows them. Returns what reads the page again once `quiet` may have changed.
+ */
+export function installDefs(keepClear: (host: HTMLElement) => Box[], quiet: () => boolean): () => void {
   const panel = document.createElement('div')
   panel.id = 'defs'
   panel.hidden = true
@@ -81,7 +84,7 @@ export function installDefs(keepClear: (host: HTMLElement) => Box[]): void {
   /** Shows what is under the mouse. */
   const follow = () => {
     const host = mouse && hostAt(mouse.x, mouse.y)
-    if (!host || !defined(host)) hide()
+    if (!host || !defined(host) || quiet()) hide()
     else if (host !== shown) show(host)
   }
 
@@ -101,7 +104,7 @@ export function installDefs(keepClear: (host: HTMLElement) => Box[]): void {
   }).observe(document.body, { childList: true, subtree: true })
 
   let timer = 0
-  let from = { x: 0, y: 0 }
+  let from = { x: 0, y: 0, at: 0 }
   let held = false
   addEventListener('pointerdown', (e) => {
     clearTimeout(timer)
@@ -109,7 +112,7 @@ export function installDefs(keepClear: (host: HTMLElement) => Box[]): void {
     if (e.pointerType === 'mouse') return
     mouse = null
     hide()
-    from = { x: e.clientX, y: e.clientY }
+    from = { x: e.clientX, y: e.clientY, at: e.timeStamp }
     timer = window.setTimeout(() => {
       const host = hostAt(from.x, from.y)
       if (!host) return
@@ -123,6 +126,8 @@ export function installDefs(keepClear: (host: HTMLElement) => Box[]): void {
   const lift = (e: PointerEvent) => {
     if (e.pointerType === 'mouse') return
     clearTimeout(timer)
+    // A busy frame can run the timer after a quick tap has lifted.
+    if (e.timeStamp - from.at < HOLD_MS) held = false
     hide()
   }
   addEventListener('pointerup', lift, true)
@@ -135,4 +140,8 @@ export function installDefs(keepClear: (host: HTMLElement) => Box[]): void {
     e.stopPropagation()
   }, true)
   addEventListener('contextmenu', (e) => hostAt(e.clientX, e.clientY) && e.preventDefault(), true)
+  return () => {
+    if (mouse) follow()
+    else if (quiet() && !held) hide()
+  }
 }

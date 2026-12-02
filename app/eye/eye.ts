@@ -205,8 +205,7 @@ const commands: Record<string, Command> = {
       for (let i = 1; i <= 10; i++) await page.mouse.move(at(i).x, at(i).y)
       return page.mouse.up()
     }
-    const cdp = await page.context().newCDPSession(page)
-    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', i: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [at(i)] })
+    const send = await finger(page, at)
     await send('touchStart', 0)
     for (let i = 1; i <= 10; i++) await send('touchMove', i)
     await send('touchEnd', 10)
@@ -223,26 +222,25 @@ const commands: Record<string, Command> = {
       await page.mouse.move(at.x, at.y)
       return page.mouse.click(at.x, at.y, { delay: Number(ms), button: button as 'left' | 'right' })
     }
-    const cdp = await page.context().newCDPSession(page)
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] })
+    const send = await finger(page, () => at)
+    await send('touchStart', 0)
     await page.waitForTimeout(Number(ms))
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await send('touchEnd', 0, Number(ms))
     await page.waitForTimeout(50)
   },
   /** carry <place> <place> [touch] [screenshot]: drags from one place to another, shooting just before letting go. */
   async carry(page, from, to, how = 'mouse', name) {
     const [a, b] = [await placeOf(page, from), await placeOf(page, to)]
     const at = (i: number) => ({ x: a.x + ((b.x - a.x) * i) / 10, y: a.y + ((b.y - a.y) * i) / 10 })
-    const touch = how === 'touch' ? await page.context().newCDPSession(page) : null
-    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', i: number) => touch!.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [at(i)] })
-    if (touch) await send('touchStart', 0)
+    const touch = how === 'touch' ? await finger(page, at) : null
+    if (touch) await touch('touchStart', 0)
     else {
       await page.mouse.move(a.x, a.y)
       await page.mouse.down()
     }
-    for (let i = 1; i <= 10; i++) await (touch ? send('touchMove', i) : page.mouse.move(at(i).x, at(i).y))
+    for (let i = 1; i <= 10; i++) await (touch ? touch('touchMove', i) : page.mouse.move(at(i).x, at(i).y))
     if (name) await commands.screenshot(page, name)
-    await (touch ? send('touchEnd', 10) : page.mouse.up())
+    await (touch ? touch('touchEnd', 10) : page.mouse.up())
     await page.waitForTimeout(50)
   },
   /** key <name>: presses a key. */
@@ -325,6 +323,18 @@ const commands: Record<string, Command> = {
     return results
   },
 }
+
+/**
+ * Sends the touch events of a finger at `at(i)` on step i, stamped `ms` after the first, by default STEP_MS a step,
+ * so a slow frame between two does not stretch a tap into a hold.
+ */
+async function finger(page: Page, at: (i: number) => { x: number; y: number }) {
+  const cdp = await page.context().newCDPSession(page)
+  const start = Date.now() / 1000
+  return (type: 'touchStart' | 'touchMove' | 'touchEnd', i: number, ms = i * STEP_MS) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [at(i)], timestamp: start + ms / 1000 })
+}
+const STEP_MS = 16
 
 /** Where a place is in the window: an open spot of the board clear of every unit, a unit's middle, or an element's. */
 async function placeOf(page: Page, place: string): Promise<{ x: number; y: number }> {

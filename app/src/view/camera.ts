@@ -134,7 +134,7 @@ export function aim(at: Tile, zoom: number, yaw = YAW, height = 0): Camera {
   return { x: p.x, y: p.y, z: p.z, zoom, yaw, pitch: PITCH, fov: STILL_FOV, haze: 0 }
 }
 
-/** The camera that frames the given tiles, zoomed in no closer than life size. */
+/** The camera that frames the given tiles, zoomed in no closer than `closest`. */
 export function framing(points: Tile[], yaw = YAW, margin = MARGIN): Camera {
   const at = points.map((p) => picture(spot(p.x, p.y), yaw))
   const xs = at.map((p) => p.x)
@@ -152,8 +152,12 @@ const screen = () => {
   return { w: innerWidth / s, h: innerHeight / s }
 }
 
-/** The closest a shot comes: a phone, its picture scaled down to fit, comes closer so units still read. */
-export const closest = () => Math.max(1, 0.7 / Math.min(innerWidth / WIDTH, innerHeight / HEIGHT))
+/** The closest a shot comes: NEAREST on a screen WIDTH by HEIGHT or larger, less on smaller; a phone, its picture scaled down to fit, comes closer so units still read. */
+export const closest = () => {
+  const s = Math.min(innerWidth / WIDTH, innerHeight / HEIGHT)
+  return Math.max(1, 0.7 / s, NEAREST * Math.min(1, s))
+}
+const NEAREST = 1.5
 
 /** The zoom that fits a `width` by `height` of picture on the screen. */
 const seen = (width: number, height: number) => [screen().w / width, screen().h / height]

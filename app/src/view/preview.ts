@@ -1,16 +1,17 @@
 // What the card in hand would do, shown on the board before it is played: ghosts where units end, the health they lose, their stacks and intents after, and the tiles changed.
-import type { MeshBasicMaterial, Sprite as Billboard } from 'three'
-import type { Battle, Tile, Unit } from '../core/battle'
+import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, type MeshBasicMaterial, type Sprite as Billboard, type SpriteMaterial } from 'three'
+import { isSoldier, type Battle, type Tile, type Unit } from '../core/battle'
 import type { Forecast, Mark, Note, Preview, Range, Told } from '../core/preview'
+import { knockWay } from '../core/knockback'
 import { cancelOf, QUANTITIES } from '../core/quantities'
 import { sourceName } from '../core/source-names'
 import { srcOf } from '../core/sources'
-import { AIM, BURN, CHILL, COUNT, INTENT, intentBadge, MARK, MIGHT, type Badge } from './badges'
+import { AIM, BADGE_UP, BURN, CHILL, COUNT, INTENT, intentBadge, MARK, MIGHT, type Badge } from './badges'
 import { axes, DECAL_LIFT, onGridTile, spot } from './camera'
 import { COLOR } from './palette'
 import { empty, Shapes, type Point3 } from './shapes'
 import { ACROSS, tall } from './space'
-import { drawChunks, drawGhost, phantom, stand } from './sprites'
+import { drawChunks, drawGhost, fade, phantom, PIP_ROW, stand } from './sprites'
 import { STANDOFF, type Sprite, type Stage } from './stage'
 
 /** A unit's ghost, and where its middle shows in the window. */
@@ -26,14 +27,29 @@ const FAINT = 0.45
 const GHOST = 0.8
 const GHOST_MAYBE = 0.4
 const RISE = 18
+/** How faint a unit the card leaves be shows. */
+const ASIDE = 0.3
+/** Screen pixels a board strays from over its unit before a line ties it back, and kept between boards. */
+const TIED = 4
+const GAP = 3
 
 /** Luck's mark on whatever hangs on it. */
 const LUCK = QUANTITIES.crit.icon
+
+/** A box on the screen, in pixels. */
+export interface Box {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
 
 interface Shown {
   battle: Battle
   preview: Preview
   ghosts: { id: number; at: Point3 }[]
+  /** Where each unit's board shows. */
+  boards: Map<number, Box>
   tick: () => void
 }
 
@@ -47,7 +63,11 @@ export function foresee(s: Stage, of: Preview | null): void {
     shown.delete(s)
     for (const part of s.preview.children) (part as Billboard).material.map?.dispose()
     empty(s.preview)
-    for (const sprite of s.sprites.values()) sprite.marks.lift(0)
+    for (const sprite of s.sprites.values()) {
+      sprite.marks.lift(0)
+      ;(sprite.marks.board.material as SpriteMaterial).opacity = 1
+      if (!sprite.cloaked) fade(sprite, 1)
+    }
     for (const unit of was.battle.units) if (s.sprites.has(unit.id)) stand(s.sprites.get(unit.id)!, was.battle, unit)
   }
   const battle = s.shown
@@ -65,6 +85,8 @@ export function foresee(s: Stage, of: Preview | null): void {
   }
   const ground = new Shapes()
   for (const mark of of.marks) lay(ground, mark)
+  const hero = battle.units.find(isSoldier)
+  const touched = new Set([...of.units.map((f) => f.id), ...of.intents.map((i) => i.id), ...(hero ? [hero.id] : [])])
   for (const unit of battle.units) {
     const sprite = s.sprites.get(unit.id)
     if (!sprite) continue
@@ -76,7 +98,7 @@ export function foresee(s: Stage, of: Preview | null): void {
     if (move) {
       trail(ground, unit, move.path, move.to, unit.side === 'human' ? COLOR.human : COLOR.crit, move.sure ? 0.9 : 0.4)
       ghost(sprite, unit.id, standing(unit, move.to), move.sure ? GHOST : GHOST_MAYBE)
-    }
+    } else if (hero && forecast.notes.some((n) => n.note === 'impact')) wall(ground, unit, knockWay(battle, hero, unit) ?? { x: Math.sign(unit.x - hero.x), y: Math.sign(unit.y - hero.y) })
     for (const to of strays) ghost(sprite, unit.id, standing(unit, to), GHOST_MAYBE, COLOR.crit)
     const kill = forecast.gone?.how === 'dead' ? (forecast.gone.sure ? 'sure' : 'maybe') : null
     if (!kill && !forecast.changes.hp && !forecast.changes.armor && !forecast.changes.temp) continue
@@ -93,6 +115,12 @@ export function foresee(s: Stage, of: Preview | null): void {
   mesh.renderOrder = 2
   s.preview.add(mesh)
   pulses.push((k) => (paint.opacity = k))
+  const lines = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(new Float32Array(s.sprites.size * 6), 3))
+  const ties = new LineSegments(lines, new LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthTest: false, depthWrite: false }))
+  ties.renderOrder = 4
+  ties.frustumCulled = false
+  s.preview.add(ties)
+  const placed = new Map<number, Box>()
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   const tick = () => {
     const k = still.matches ? 1 : FAINT + (1 - FAINT) * (0.5 + 0.5 * Math.sin((performance.now() / PULSE_MS) * 2 * Math.PI))
@@ -102,27 +130,81 @@ export function foresee(s: Stage, of: Preview | null): void {
       const p = at()
       board.position.set(p.x, p.y, p.z).addScaledVector(back, STANDOFF)
     }
-    spread(s)
+    for (const [id, sprite] of s.sprites) {
+      if (touched.has(id)) continue
+      if (!sprite.cloaked) fade(sprite, ASIDE)
+      ;(sprite.marks.board.material as SpriteMaterial).opacity = ASIDE
+    }
+    const ends = spread(s, touched, placed)
+    const at = lines.getAttribute('position') as Float32BufferAttribute
+    ;(at.array as Float32Array).set(ends)
+    at.needsUpdate = true
+    lines.setDrawRange(0, ends.length / 3)
   }
   tick()
   s.ticks.add(tick)
-  shown.set(s, { battle, preview: of, ghosts, tick })
+  shown.set(s, { battle, preview: of, ghosts, boards: placed, tick })
 }
 
-/** Raises each unit's board clear of those lower on the screen, so every one reads. */
-function spread(s: Stage): void {
-  const placed: { x: number; y: number; w: number; h: number }[] = []
-  const boards = [...s.sprites.values()].filter((b) => b.marks.size.w > 0)
-  const at = new Map(boards.map((b) => [b, s.onScreen({ ...b.node.position, y: b.node.position.y + b.marks.board.position.y })]))
-  for (const sprite of boards.sort((a, b) => at.get(b)!.y - at.get(a)!.y)) {
-    const { w, h } = sprite.marks.size
-    const { x, y: foot } = at.get(sprite)!
-    let y = foot
-    for (const p of placed.toSorted((a, b) => b.y - a.y)) if (Math.abs(p.x - x) < (p.w + w) / 2 + 2 && y > p.y - p.h && y - h < p.y) y = p.y - p.h
-    placed.push({ x, y, w, h })
-    sprite.marks.lift(foot - y)
+/**
+ * Moves each unit's board to the nearest spot clear of the boards placed before it and of the units, those the card
+ * touches first, lowest on the screen first. Fills `placed` with where each shows, and returns the world points of
+ * the lines that tie a board moved off its unit back to it.
+ */
+function spread(s: Stage, touched: Set<number>, placed: Map<number, Box>): number[] {
+  placed.clear()
+  const k = s.scale()
+  const units = k * ACROSS
+  const { back, right, up } = axes(s.camera.yaw)
+  const head = (sprite: Sprite) => {
+    const { x, y, z } = sprite.node.position
+    return { x, y: y + sprite.marks.board.position.y, z }
   }
+  const bodies = [...s.sprites].map(([id, sprite]) => {
+    const { x, y } = s.onScreen(sprite.node.position)
+    const [w, h] = [(PIP_ROW / 2) * k * sprite.scale, BADGE_UP * k * sprite.scale]
+    return { id, left: x - w, right: x + w, top: y - h, bottom: y }
+  })
+  const boards = [...s.sprites].filter(([, sprite]) => sprite.marks.size.w > 0).map(([id, sprite]) => ({ id, sprite, at: s.onScreen(head(sprite)) }))
+  boards.sort((a, b) => Number(touched.has(b.id)) - Number(touched.has(a.id)) || b.at.y - a.at.y)
+  const ties: number[] = []
+  /** Each placed board's tie, from its unit to it. */
+  const tied: { from: Tile; to: Tile }[] = []
+  for (const { id, sprite, at } of boards) {
+    const { w, h } = sprite.marks.size
+    const boxAt = (dx: number, dy: number) => ({ left: at.x + dx - w / 2, right: at.x + dx + w / 2, top: at.y - dy - h, bottom: at.y - dy })
+    const clash = (box: Box) => [...placed.values()].reduce((sum, b) => sum + overlap(box, b, GAP), 0)
+    let best = { dx: 0, dy: 0, cost: Infinity }
+    for (let dy = 0; dy <= 4 * h; dy += h / 2)
+      for (const dx of [0, -1, 1, -2, 2, -3, 3, -4, 4].map((i) => (i * (w + GAP)) / 2)) {
+        const box = boxAt(dx, dy)
+        const off = Math.max(0, -box.left) + Math.max(0, box.right - innerWidth) + Math.max(0, -box.top)
+        const tie = { from: at, to: { x: at.x + dx, y: at.y - dy } }
+        const crossed = [...placed.values(), ...bodies.filter((b) => b.id !== id)].filter((b) => crosses(tie, b)).length + tied.filter((t) => crosses(t, box)).length
+        const cost = 1e6 * clash(box) + 1e4 * off + 1e5 * crossed + 10 * bodies.reduce((sum, b) => sum + overlap(box, b, 0), 0) + Math.hypot(dx, dy)
+        if (cost < best.cost) best = { dx, dy, cost }
+      }
+    sprite.marks.lift(best.dy, best.dx)
+    placed.set(id, boxAt(best.dx, best.dy))
+    tied.push({ from: at, to: { x: at.x + best.dx, y: at.y - best.dy } })
+    if (Math.hypot(best.dx, best.dy) <= TIED) continue
+    const from = head(sprite)
+    const to = { x: from.x + (right.x * best.dx + up.x * best.dy) / units, y: from.y + (right.y * best.dx + up.y * best.dy) / units, z: from.z + (right.z * best.dx + up.z * best.dy) / units }
+    for (const p of [from, to]) ties.push(p.x + back.x * STANDOFF, p.y + back.y * STANDOFF, p.z + back.z * STANDOFF)
+  }
+  return ties
 }
+
+/** Whether the line from `from` to `to` passes through `box`. */
+const crosses = ({ from, to }: { from: Tile; to: Tile }, box: Box) =>
+  Array.from({ length: 9 }, (_, i) => (i + 0.5) / 9).some((t) => {
+    const [x, y] = [from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t]
+    return x > box.left && x < box.right && y > box.top && y < box.bottom
+  })
+
+/** The area two boxes share, each grown by `gap` on every side. */
+const overlap = (a: Box, b: Box, gap: number) =>
+  Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left) + 2 * gap) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) + 2 * gap)
 
 /** Every tile a preview shows something on, and the hero's. */
 export const tilesOf = (battle: Battle, of: Preview): Tile[] => [
@@ -131,7 +213,7 @@ export const tilesOf = (battle: Battle, of: Preview): Tile[] => [
   ...of.marks,
 ]
 
-export function previewed(s: Stage): { preview: Preview; ghosts: Ghost[] } | null {
+export function previewed(s: Stage): { preview: Preview; ghosts: Ghost[]; boards: Box[] } | null {
   const now = shown.get(s)
   if (!now) return null
   const k = s.scale()
@@ -141,6 +223,7 @@ export function previewed(s: Stage): { preview: Preview; ghosts: Ghost[] } | nul
       const { x, y } = s.onScreen(at)
       return { id, x, y: y - RISE * k }
     }),
+    boards: [...now.boards.values()],
   }
 }
 
@@ -149,6 +232,14 @@ function standing(from: Tile, to: Tile): Point3 {
   const past = !onGridTile(to.x, to.y)
   const p = spot(to.x, to.y)
   return past ? { ...p, y: spot(from.x, from.y).y } : p
+}
+
+/** A knock stopped at once: a line the way it was driven, to a bar across the side of its tile it hits. */
+function wall(shapes: Shapes, unit: Tile, { x: dx, y: dy }: Tile): void {
+  const { y: h } = spot(unit.x, unit.y)
+  const at = (along: number, across: number) => ({ x: unit.x + dx * along - dy * across, y: h + DECAL_LIFT * 4, z: unit.y + dy * along + dx * across })
+  shapes.band(at(0, 0), at(0.5, 0), 6 / ACROSS, COLOR.crit, 0.9)
+  shapes.band(at(0.5, -0.4), at(0.5, 0.4), 10 / ACROSS, COLOR.crit, 0.9)
 }
 
 /** The path a unit takes, as a line along the ground to a ring on the tile it ends on. */
@@ -242,8 +333,8 @@ function tell(battle: Battle, unit: Unit, of: Preview, forecast?: Forecast): Bad
     out.push(...intent)
     for (const [of, text, color] of WORDS) {
       const range = changes[of]
-      // A unit driven is always rooted: its ghost says so.
-      if (!range || (of === 'panicked' && changes.frozen) || (of === 'rooted' && (forecast.move || forecast.strays.length > 0))) continue
+      // A unit driven, or knocked into something, is always rooted: its ghost or the bar it hits says so.
+      if (!range || (of === 'panicked' && changes.frozen) || (of === 'rooted' && (forecast.move || forecast.strays.length > 0 || notes.some((n) => n.note === 'impact')))) continue
       const [was, is] = [range.now > 0, range.then > 0]
       if (was !== is) out.push({ text, color, struck: was })
       else if (range.max > 0 !== was || range.min > 0 !== was) out.push({ text: `${LUCK}${text}`, color: COLOR.crit })

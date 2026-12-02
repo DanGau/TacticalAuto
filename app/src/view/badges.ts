@@ -76,8 +76,8 @@ export interface BadgeBoard {
   redraw(marks: Badge[], most?: number): void
   /** Sizes it for a camera of `fov` degrees, each frame, as the camera zooms. */
   fit(fov: number): void
-  /** Raises it `px` screen pixels from its place. */
-  lift(px: number): void
+  /** Raises it `px` screen pixels from its place, and moves it `aside` to the right. */
+  lift(px: number, aside?: number): void
   /** The screen pixels its pills take, up from its foot. */
   size: { w: number; h: number }
   dispose(): void
@@ -96,7 +96,7 @@ export function badgeBoard(): BadgeBoard {
   return {
     board,
     size,
-    lift: (px) => void board.center.setY(-px / BOARD.high),
+    lift: (px, aside = 0) => void board.center.set(0.5 - aside / BOARD.wide, -px / BOARD.high),
     fit(fov) {
       // Without size attenuation a billboard's scale is in units of the view at distance 1.
       const perUnit = innerHeight / (2 * Math.tan((fov * Math.PI) / 360))

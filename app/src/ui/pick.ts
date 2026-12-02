@@ -25,8 +25,8 @@ interface Press {
   state: 'pressed' | 'dragging' | 'held'
 }
 
-/** Runs the hand in `el` over the board of `view`, handing plays to `act`. Returns what redraws it for a run. */
-export function createHand(el: HTMLElement, view: View, act: (action: Action) => void): (run: Run) => void {
+/** Runs the hand in `el` over the board of `view`, handing plays to `act`, and calls `shown` each time it shows a change. Returns what redraws it for a run. */
+export function createHand(el: HTMLElement, view: View, act: (action: Action) => void, shown: () => void): (run: Run) => void {
   let battle: Battle | null = null
   /** The card picked up, and the one the mouse is over. */
   let lifted: Card | null = null
@@ -61,6 +61,7 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
       view.preview(showing.of)
     }
     for (const button of el.querySelectorAll<HTMLElement>('[data-card]')) button.classList.toggle('on', !!lifted && battle!.pile.hand[Number(button.dataset.card)] === lifted)
+    shown()
     if (!battle) return
     set('.orb', orb(battle, showing?.of ?? null))
     set('.say', hint(battle, lifted, showing?.of ?? null))

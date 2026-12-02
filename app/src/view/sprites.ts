@@ -16,7 +16,7 @@ import type { Sprite, Stage } from './stage'
 /** A health pip's size on screen, the step from one pip to the next, and the width of a row of ten. */
 const PIP = 5
 const PIP_STEP = 6
-const PIP_ROW = 10 * PIP_STEP - 1
+export const PIP_ROW = 10 * PIP_STEP - 1
 /** Most health and armor shown as pips; more shows as a bar with the health left on it. */
 const PIP_MAX = 20
 /** A health bar's height, and an armor strip's above it. */

@@ -90,13 +90,13 @@ export function createUi(act: (action: Action) => void, view: View): Ui {
   const dropPanel = document.getElementById('drop')!
   const handEl = document.getElementById('hand')!
   // A hand card's definitions hide neither the units on the board nor the buttons over the hand.
-  installDefs((host) => {
+  const reread = installDefs((host) => {
     if (!host.dataset.card || !shown?.battle) return []
     const spots = shown.battle.units.filter((u) => u.revealed).map((u) => view.placeOf(u.id))
     const bodies = [...spots, ...(view.previewed()?.ghosts ?? [])].filter((p) => p !== null).map(({ x, y }) => ({ left: x - BODY, right: x + BODY, top: y - 2 * BODY, bottom: y + BODY }))
     return [...bodies, ...[...handEl.querySelectorAll('.targets, .hbar')].map((e) => e.getBoundingClientRect())]
-  })
-  const showHand = createHand(handEl, view, act)
+  }, () => !!handEl.querySelector('.tcard.on'))
+  const showHand = createHand(handEl, view, act, reread)
   let choosing: Battle | null = null
   /** Whether the shop's deck is open to remove a card. */
   let removing = false
