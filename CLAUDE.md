@@ -13,6 +13,7 @@ Architecture rules: [docs/architecture/CLAUDE.md](docs/architecture/CLAUDE.md). 
 5. **Progressive disclosure.** This file stays under 50 lines. Detail goes in `docs/`, linked from here.
 6. **Commit and push after every change**, straight onto `main`.
 7. **End every reply with the game link:** https://dangau.github.io/TacticalAuto/
+8. **Design review.** A UI change is done when a designer would be proud of it: [docs/design-review.md](docs/design-review.md).
 
 ## Commands
 

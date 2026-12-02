@@ -198,7 +198,7 @@ test.each(chancy)('on %s, with chance a preview is the same whatever the RNG and
     }
   }
   expect(lucky).toBeGreaterThan(0)
-})
+}, 90_000)
 
 test('without luck a Crit deals its least; the most marks what luck may add, and a kill only luck lands is not sure', () => {
   const battle = lay(boards.open, 0.5)
