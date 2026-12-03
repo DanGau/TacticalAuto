@@ -91,6 +91,9 @@ export class Stage {
   readonly aims = new Group()
   /** The aliens `aims` draws a line from. */
   aimed: number[] = []
+  /** The tiles a card picked up may move the hero to, lit. */
+  readonly spots = new Group()
+  spotted: Tile[] = []
   /** The holographic fences round the zones in play, by what and where each is, so one already standing stays up. */
   readonly fences = new Group()
   standing = new Map<string, ReturnType<typeof fence>>()
@@ -135,7 +138,7 @@ export class Stage {
     for (const c of [this.canvas, this.overlay]) Object.assign(c.style, { position: 'fixed', left: '0', top: '0' })
     this.overlay.style.pointerEvents = 'none'
     document.body.prepend(this.overlay)
-    this.scene.add(this.chasm, this.terrain, this.zones, this.fences, this.acid, this.fog, this.lurk, this.units, this.aims, this.preview)
+    this.scene.add(this.chasm, this.terrain, this.zones, this.fences, this.acid, this.fog, this.lurk, this.spots, this.units, this.aims, this.preview)
     this.scene.fog = this.haze
     this.zones.renderOrder = 1
     // The cliffs fade into the depths, so draw before the units, or they paint over one levitating over the drop.

@@ -1,22 +1,23 @@
 // Card play: each combo quantity a card makes, targeting, intents answered by moving, and the piles.
 import { expect, test } from 'vitest'
 import { arena } from './arena'
-import { CHILL_FREEZE, CRIT_BONUS, CLOAK_DAMAGE, GRID, NUMB_TURNS, OVERKILL_FROM, type Battle } from './battle'
+import { CHILL_FREEZE, CRIT_BONUS, CLOAK_DAMAGE, GRID, NUMB_TURNS, OVERKILL_FROM, type Battle, type Tile } from './battle'
 import { amount, CARDS, type CardId } from './cards'
 import { awaiting, stepBattle } from './combat'
 import type { GameEvent } from './combat-event'
 import { distance } from './grid'
 import { TUNING } from './tuning'
-import { beginTurn, draw, endTurn, intents, resolve, targetsOf, whyNot } from './turn'
+import { beginTurn, destinations, draw, endTurn, intents, resolve, targetsOf, whyNot } from './turn'
 import { SLAM_DAMAGE } from './battle'
 
-/** Plays `id` at `target` from a fresh hand of it alone, with Energy to spare. */
-function play(battle: Battle, id: CardId, target: number | null = null, level = 1): GameEvent[] {
+/** Plays `id` at `target` from a fresh hand of it alone, with Energy to spare; a card that moves the hero, to `to`, else as far as it goes. */
+function play(battle: Battle, id: CardId, target: number | null = null, level = 1, to?: Tile): GameEvent[] {
   battle.pile.hand = [{ id, level }]
   battle.energy = 9
   battle.stage = 'play'
-  expect(whyNot(battle, 0, target)).toBeNull()
-  battle.queued = { index: 0, target }
+  const at = to ?? destinations(battle, battle.pile.hand[0]).at(-1) ?? null
+  expect(whyNot(battle, 0, target, at)).toBeNull()
+  battle.queued = { index: 0, target, to: at }
   return resolve(battle)
 }
 
@@ -149,7 +150,9 @@ test("an alien's intent shows its damage; moving out of its reach answers it", (
   aliens[0].stats = { ...aliens[0].stats, range: 3, damage: 5, crit: 0 }
   hero.stats = { ...hero.stats, move: 5 }
   expect(intents(battle)).toEqual([expect.objectContaining({ id: aliens[0].id, kind: 'attack', target: hero.id })])
-  play(battle, 'takeCover')
+  battle.pile.hand = [{ id: 'takeCover', level: 1 }]
+  const far = destinations(battle, battle.pile.hand[0]).sort((a, b) => distance(b, aliens[0]) - distance(a, aliens[0]))[0]
+  play(battle, 'takeCover', null, 1, far)
   expect(distance(hero, aliens[0])).toBeGreaterThan(3)
   expect(battle.intents[0].kind).toBe('move')
   const hp = hero.hp

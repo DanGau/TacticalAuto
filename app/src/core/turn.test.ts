@@ -7,7 +7,7 @@ import { distance } from './grid'
 import { begun, enterAt } from './roads'
 import { current } from './run'
 import { type Run } from './run-state'
-import { DRAW, ENERGY, heroOf, intents, targetsOf, threatAt, whyNot } from './turn'
+import { destinations, DRAW, ENERGY, heroOf, intents, targetsOf, threatAt, whyNot } from './turn'
 import { wound } from './wound'
 import { REST_HEAL } from './rewards'
 import { soldierStats } from './hero'
@@ -40,7 +40,7 @@ test('a turn begins with its Energy and a hand drawn; ending it discards the han
   expect(battle.pile.hand.length + battle.pile.draw.length + battle.pile.discard.length).toBe(run.deck.length)
 })
 
-test('an Attack with no target in range is unplayable and says why; Advance takes no target and brings one in reach', () => {
+test('an Attack with no target in range is unplayable and says why; Advance asks for a tile and brings one in reach', () => {
   let seen = 0
   for (let seed = 1; seed <= 8; seed++) {
     const { run, battle } = turn(seed)
@@ -54,7 +54,9 @@ test('an Attack with no target in range is unplayable and says why; Advance take
     expect(whyNot(battle, 0, alien.id)).toBe(`No target in range ${hero.stats.range}.`)
     expect(apply(run, { type: 'play', index: 0, target: alien.id }).ok).toBe(false)
     expect(targetsOf(battle, battle.pile.hand[1])).toEqual([])
-    expect(apply(run, { type: 'play', index: 1, target: null }).ok).toBe(true)
+    expect(apply(run, { type: 'play', index: 1, target: null })).toEqual({ ok: false, reason: 'Choose a tile.' })
+    const to = destinations(battle, battle.pile.hand[1]).sort((a, b) => distance(a, alien) - distance(b, alien))[0]
+    expect(apply(run, { type: 'play', index: 1, target: null, to }).ok).toBe(true)
     stepBattle(battle)
     if (targetsOf(battle, battle.pile.hand[0]).length === 0) continue
     expect(distance(hero, alien)).toBeLessThanOrEqual(hero.stats.range)
@@ -135,7 +137,7 @@ test('a held doctrine leans card offers to the cards it favours', () => {
   expect(share(['blades'])).toBeGreaterThan(1.2 * share([]))
 })
 
-test('Fall Back retreats to a tile the intents cannot reach: an attack answered by moving', () => {
+test('Fall Back to a tile the intents cannot reach answers an attack; it takes no tile nearer the aliens', () => {
   let seen = 0
   for (let seed = 1; seed <= 10; seed++) {
     const { run, battle } = turn(seed)
@@ -147,7 +149,11 @@ test('Fall Back retreats to a tile the intents cannot reach: an attack answered 
     battle.intents = intents(battle)
     if (threatAt(battle, hero, hero) === 0) continue
     battle.pile.hand = [{ id: 'fallBack', level: 1 }]
-    apply(run, { type: 'play', index: 0, target: null })
+    const ends = destinations(battle, battle.pile.hand[0])
+    expect(ends.every((t) => distance(t, alien) >= distance(hero, alien))).toBe(true)
+    const to = ends.find((t) => threatAt(battle, hero, t) === 0)
+    if (!to) continue
+    apply(run, { type: 'play', index: 0, target: null, to })
     stepBattle(battle)
     expect(threatAt(battle, hero, hero)).toBe(0)
     seen++

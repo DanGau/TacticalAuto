@@ -1,22 +1,22 @@
 // The battle's hand at the bottom of the screen: Energy, the piles, the cards to play, the targets of the card picked, End Turn.
 import type { Battle, Unit } from '../core/battle'
-import { aimed, CARDS, costOf, type Card } from '../core/cards'
+import { aimed, CARDS, costOf, movesHero, type Card } from '../core/cards'
 import { awaiting } from '../core/combat'
 import { ALIENS } from '../core/aliens'
 import type { Preview } from '../core/preview'
 import { QUANTITIES } from '../core/quantities'
 import type { Run } from '../core/run-state'
-import { ENERGY, heroOf, targetsOf, whyNot } from '../core/turn'
+import { destinations, ENERGY, heroOf, targetsOf, whyNot } from '../core/turn'
 import { cardFace } from './card-face'
 
 const nameOf = (u: Unit) => (u.kind ? ALIENS[u.kind].name : 'Alien')
 
-/** Why the card at `index` cannot be played at any target now, or null if it can. */
+/** Why the card at `index` cannot be played at any target or tile now, or null if it can. */
 export function blocked(battle: Battle, index: number): string | null {
   const card = battle.pile.hand[index]
   if (costOf(card) > battle.energy) return 'Not enough [Energy].'
-  if (!aimed(card.id)) return null
-  return whyNot(battle, index, targetsOf(battle, card)[0]?.id ?? null)
+  if (!aimed(card.id) && !movesHero(card.id)) return null
+  return whyNot(battle, index, CARDS[card.id].foe === 'any' ? (targetsOf(battle, card)[0]?.id ?? null) : null, destinations(battle, card)[0] ?? null)
 }
 
 /** The hand panel, with no card picked up. */
@@ -27,7 +27,7 @@ export function handPanel(run: Run, battle: Battle): string {
     .map((card, i) => {
       const why = mine ? blocked(battle, i) : null
       const hit = mine && !why ? targetsOf(battle, card) : []
-      const line = why ?? (hit.length === 0 ? '' : CARDS[card.id].foe === 'any' ? 'Tap an alien.' : `⌖${i + 1} ${nameOf(hit[0])} ❤${hit[0].hp}`)
+      const line = why ?? (mine && movesHero(card.id) && destinations(battle, card).length > 0 ? 'Tap a tile.' : hit.length === 0 ? '' : CARDS[card.id].foe === 'any' ? 'Tap an alien.' : `⌖${i + 1} ${nameOf(hit[0])} ❤${hit[0].hp}`)
       return cardFace(run, card, { attrs: `data-card="${i}"${mine && !why ? '' : ' aria-disabled="true"'}`, line, state: why ? 'inert' : '' })
     })
     .join('')
@@ -48,7 +48,7 @@ export function hint(battle: Battle, lifted: Card | null, of: Preview | null): s
   if (!awaiting(battle)) return battle.stage === 'enemy' ? 'The aliens act.' : 'Moving.'
   const draws = of && of.drawn > 0 ? `Draw ${of.drawn}. ` : ''
   if (!lifted) return draws || 'Your turn: play cards.'
-  return of ? `${draws}Tap again to play.` : 'Choose a target.'
+  return of ? `${draws}Tap again to play.` : movesHero(lifted.id) ? 'Choose a tile.' : 'Choose a target.'
 }
 
 /** The targets of the Any card picked up, as buttons, the one pointed at lit. */

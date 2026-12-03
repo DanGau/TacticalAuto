@@ -61,6 +61,8 @@ export interface Debug {
   place(id: number): { x: number; y: number } | null
   /** The aliens the board draws a line from to the hero, for striking it. */
   aims(): number[]
+  /** Where each tile lit for the card picked up shows in the window. */
+  spots(): { x: number; y: number }[]
   /** The preview the board shows, and where its ghosts stand in the window. */
   previewed(): ReturnType<View['previewed']>
   /** Plays the deploy screen's intro in full. */
@@ -138,6 +140,7 @@ window.debug = {
   place: (id) => view.placeOf(id),
   previewed: () => view.previewed(),
   aims: () => view.aims(),
+  spots: () => view.spotted(),
   brief() {
     if (state.battle?.phase === 'deploy') void brief(view, state.battle, missionOrder(state), true)
   },

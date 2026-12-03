@@ -3,13 +3,13 @@ import { expect, test } from 'vitest'
 import { arena } from './arena'
 import { alienStats } from './aliens'
 import { GRID, type Battle, type Effect, type Tile, type Unit } from './battle'
-import { CARD_IDS, CARDS, type CardId } from './cards'
+import { CARD_IDS, CARDS, movesHero, type CardId } from './cards'
 import { CLASSES } from './classes'
 import { stepBattle } from './combat'
 import { reshaped } from './grid'
 import { preview, TOLD, type Preview, type Told } from './preview'
 import { PROP_BULK } from './terrain'
-import { intents, targetsOf } from './turn'
+import { destinations, endTurn, intents, targetsOf } from './turn'
 
 const at = (t: Tile) => t.y * GRID + t.x
 
@@ -93,14 +93,16 @@ function lay({ effects = [], spots, lay }: Board, crit = 0): Battle {
   return battle
 }
 
-/** Every card in the battle's hand at each level, at each target it may take. */
-function* plays(battle: Battle, cards: readonly CardId[] = CARD_IDS): Generator<{ index: number; target: number | null; name: string }> {
+/** Every card in the battle's hand at each level, at each target it may take; one that moves the hero, to the nearest, middle and farthest tiles it may. */
+function* plays(battle: Battle, cards: readonly CardId[] = CARD_IDS): Generator<{ index: number; target: number | null; to: Tile | null; name: string }> {
   for (const id of cards)
     for (const level of [1, 2]) {
       battle.pile.hand = [{ id: 'defend', level: 1 }, { id, level }]
       battle.pile.draw = [{ id: 'burst', level: 1 }, { id: 'advance', level: 1 }, { id: 'fallBack', level: 1 }]
       const targets = CARDS[id].foe === 'any' ? targetsOf(battle, battle.pile.hand[1]).map((u) => u.id) : [null]
-      for (const target of targets) yield { index: 1, target, name: `${id} ${level}` }
+      const ends = movesHero(id) ? destinations(battle, battle.pile.hand[1]) : []
+      const tos = ends.length > 0 ? [...new Set([0, ends.length >> 1, ends.length - 1])].map((i) => ends[i]) : [null]
+      for (const target of targets) for (const to of tos) yield { index: 1, target, to, name: `${id} ${level}${to ? ` to ${to.x},${to.y}` : ''}` }
     }
 }
 
@@ -109,19 +111,19 @@ const groundOf = ({ bulk, ground, height, props, north, west }: Battle) => ({ bu
 /** The rest of the battle, byte by byte. */
 const stateOf = (battle: Battle) => JSON.stringify({ ...battle, ...Object.fromEntries(Object.keys(groundOf(battle)).map((k) => [k, 0])) })
 
-function playedOut(battle: Battle, index: number, target: number | null) {
+function playedOut(battle: Battle, index: number, target: number | null, to: Tile | null = null) {
   const ground = groundOf(battle)
   const copy: Battle = { ...structuredClone({ ...battle, ...Object.fromEntries(Object.keys(ground).map((k) => [k, []])) }), ...(Object.fromEntries(Object.entries(ground).map(([k, v]) => [k, v.slice()])) as typeof ground) }
   const units = new Map(copy.units.map((u) => [u.id, u]))
-  copy.queued = { index, target }
+  copy.queued = { index, target, to }
   return { events: stepBattle(copy), battle: copy, units }
 }
 
 const told = (unit: Unit, of: Told) => Math.max(0, Number(unit[of] ?? 0))
 
 /** Fails unless `p` is what the play did. */
-function matches(p: Preview, before: Battle, index: number, target: number | null, name: string): void {
-  const { events, battle, units } = playedOut(before, index, target)
+function matches(p: Preview, before: Battle, index: number, target: number | null, to: Tile | null, name: string): void {
+  const { events, battle, units } = playedOut(before, index, target, to)
   for (const was of before.units) {
     const is = units.get(was.id)!
     const f = p.units.find((u) => u.id === was.id)
@@ -134,6 +136,8 @@ function matches(p: Preview, before: Battle, index: number, target: number | nul
     const then = changes ? changes.then : (before.intents.find((i) => i.id === was.id) ?? null)
     expect(then, `${name}: what ${was.id} intends`).toEqual(battle.intents.find((i) => i.id === was.id) ?? null)
   }
+  const hero = battle.units.find((u) => u.side === 'human' && !u.civilian)
+  expect(p.strikes, `${name}: who strikes the hero`).toEqual(battle.intents.filter((i) => i.kind === 'attack' && i.target === hero?.id && before.units.some((u) => u.id === i.id && u.revealed)).map((i) => ({ id: i.id, damage: i.damage })))
   expect(p.energy.then, name).toBe(battle.energy)
   expect(p.drawn, name).toBe(battle.pile.hand.length - before.pile.hand.length + 1)
   const marks = (kind: string) => p.marks.filter((m) => m.kind === kind).map(at).sort()
@@ -151,14 +155,14 @@ test.each(all)('on %s, with no chance every card does what its preview says, and
   const battle = lay(board)
   const ground = JSON.stringify(groundOf(battle))
   let seen = 0
-  for (const { index, target, name } of plays(battle)) {
+  for (const { index, target, to, name } of plays(battle)) {
     const before = stateOf(battle)
-    const p = preview(battle, index, target)
+    const p = preview(battle, index, target, to)
     expect(stateOf(battle), name).toBe(before)
     if (!p) continue
     seen++
     expect(p.chance, name).toBe(false)
-    matches(p, battle, index, target, name)
+    matches(p, battle, index, target, to, name)
   }
   expect(seen).toBeGreaterThan(CARD_IDS.length)
   expect(JSON.stringify(groundOf(battle))).toBe(ground)
@@ -168,7 +172,7 @@ test('every card at both levels is previewed on some board', () => {
   const missing = new Set(CARD_IDS.flatMap((id) => [`${id} 1`, `${id} 2`]))
   for (const [, board] of all) {
     const battle = lay(board)
-    for (const { index, target, name } of plays(battle)) if (missing.has(name) && preview(battle, index, target)) missing.delete(name)
+    for (const { index, target, to, name } of plays(battle)) if (preview(battle, index, target, to)) missing.delete(name.split(' to ')[0])
   }
   expect([...missing]).toEqual([])
 })
@@ -178,17 +182,17 @@ const chancy = all.filter(([name]) => ['open', 'edges', 'stacked', 'kinds', 'pow
 test.each(chancy)('on %s, with chance a preview is the same whatever the RNG and the draw order, and holds what any roll does', (_, board) => {
   const battle = lay({ ...board, effects: [...(board.effects ?? []), 'freeze', 'ignite', 'exploit', 'arc'] }, 0.5)
   let lucky = 0
-  for (const { index, target, name } of plays(battle)) {
-    const first = preview(battle, index, target)
+  for (const { index, target, to, name } of plays(battle)) {
+    const first = preview(battle, index, target, to)
     if (!first) continue
     for (const rng of [1, 123456]) {
       battle.rng = rng
       battle.pile.draw.reverse()
       const before = stateOf(battle)
-      expect(preview(battle, index, target), name).toEqual(first)
+      expect(preview(battle, index, target, to), name).toEqual(first)
       expect(stateOf(battle), name).toBe(before)
       if (first.chance) lucky++
-      const { units } = playedOut(battle, index, target)
+      const { units } = playedOut(battle, index, target, to)
       for (const was of battle.units) {
         const of = first.units.find((u) => u.id === was.id)?.changes.hp
         const hp = told(units.get(was.id)!, 'hp')
@@ -228,10 +232,10 @@ test('a preview says nothing of an alien unseen but where its glow shows', () =>
   for (const kind of kinds) {
     const other = lurking(kind)
     const theirs = plays(other)
-    for (const { index, target, name } of plays(plain)) {
+    for (const { index, target, to, name } of plays(plain)) {
       theirs.next()
-      const p = preview(plain, index, target)
-      expect(preview(other, index, target), name).toEqual(p)
+      const p = preview(plain, index, target, to)
+      expect(preview(other, index, target, to), name).toEqual(p)
       expect(JSON.stringify(p), name).not.toContain('1999')
     }
   }
@@ -245,4 +249,29 @@ test('a card that cannot be played previews nothing', () => {
   expect(preview(battle, 1, null)).toBeNull()
   battle.energy = 0
   expect(preview(battle, 0, 1000)).toBeNull()
+})
+
+test('a card that moves the hero previews the aliens its tile puts in reach: who strikes this turn, and who closes in to strike the next', () => {
+  const battle = lay(boards.far)
+  battle.pile.hand = [{ id: 'advance', level: 1 }]
+  const shooter = battle.units.find((u) => u.side === 'alien')!
+  battle.units = battle.units.filter((u) => u.side === 'human' || u === shooter)
+  Object.assign(shooter, { x: 15, y: 10, stats: { ...shooter.stats, range: 2, move: 3, damage: 4 } })
+  battle.intents = intents(battle)
+  const hero = battle.units.find((u) => u.side === 'human')!
+  const ends = destinations(battle, battle.pile.hand[0])
+  const near = ends.find((t) => t.x === 13 && t.y === 10)!
+  const mid = ends.find((t) => t.x === 11 && t.y === 10)!
+  expect(preview(battle, 0, null, near)!.strikes.map((s) => s.id)).toEqual([shooter.id])
+  const p = preview(battle, 0, null, mid)!
+  expect(p.strikes).toEqual([])
+  expect(p.closing.map((s) => s.id)).toEqual([shooter.id])
+  // It does as the preview says: no shot this turn, then its move brings the hero in reach.
+  const { battle: after } = playedOut(battle, 0, null, mid)
+  endTurn(after)
+  while (after.stage === 'enemy') stepBattle(after)
+  stepBattle(after)
+  const moved = after.units.find((u) => u.id === shooter.id)!
+  expect({ x: moved.x, y: moved.y }).toEqual(p.closing[0].from)
+  expect(hero.hp).toBe(after.units.find((u) => u.side === 'human')!.hp)
 })

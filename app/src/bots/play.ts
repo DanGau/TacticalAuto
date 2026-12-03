@@ -1,28 +1,62 @@
 // Playing a battle's cards: each bot's choice of the next card and target, or ending the turn.
 import type { Action } from '../core/apply'
-import { CHILL_SLIDE, type Battle, type Unit } from '../core/battle'
-import { aimed, amount, CARDS, costOf, deals, type Card } from '../core/cards'
-import { cardDamage, heroOf, hitTiles, retreatPath, targetsOf, threatAt } from '../core/turn'
+import { CHILL_SLIDE, type Battle, type Tile, type Unit } from '../core/battle'
+import { aimed, amount, CARDS, costOf, deals, movesHero, type Card } from '../core/cards'
+import { cardDamage, destinations, heroOf, hitTiles, routesOf, targetsOf, threatAt } from '../core/turn'
 import { BEACON_BLOCK, CRYO_KNOCK, PHANTOM_CAP, PHANTOM_FACTOR, RIDER_CAP, TURRET_DAMAGE, VANGUARD_DAMAGE } from '../core/classes'
-import { has } from '../core/fighters'
+import { enemiesOf, has, nearest, onTile, shootable } from '../core/fighters'
+import { bestPath, goalOf } from '../core/pathing'
 import { behind } from '../core/attack'
 import { distance } from '../core/grid'
 import { randomInt } from '../core/rng'
 
-/** Every play open now: each card of the hand at each target it may take, or none if it takes none. */
-export function plays(battle: Battle): { index: number; target: number | null }[] {
-  return battle.pile.hand.flatMap((card, index) => {
+type Play = { index: number; target: number | null; to?: Tile | null }
+
+/**
+ * Where a card that moves the hero takes it, as a bot chooses: a Retreat to where the aliens' intents deal the hero
+ * least, then farthest from the nearest; an attack to the nearest tile with a shot at its target; else, for a Phantom,
+ * behind the nearest Marked alien, otherwise to the tile with a shot at the most aliens, nearest where the hero heads
+ * on its own. Null if it can take the hero nowhere.
+ */
+export function tileFor(battle: Battle, card: Card): Tile | null {
+  const hero = heroOf(battle)!
+  const routes = routesOf(battle, card)
+  if (routes.length === 0) return null
+  const harm = (end: Tile) => (onTile(battle.acid, end) || onTile(battle.fire, end) ? 1 : 0)
+  const aliens = battle.units.filter((u) => u.side === 'alien' && u.revealed)
+  let score: (end: Tile, steps: number) => number[]
+  if (amount(card.id, card.level, 'retreat') > 0) {
+    const engaged = aliens.filter((u) => u.engaged)
+    score = (end, steps) => [harm(end), threatAt(battle, hero, end), -Math.min(...engaged.map((a) => distance(a, end))), steps]
+  } else {
+    const target = aimed(card.id) ? targetsOf(battle, card)[0] : has(hero, 'phantom') ? nearest(aliens.filter((u) => u.mark > 0 && !u.cloaked), hero) : undefined
+    const shot = (end: Tile, a: Unit) => (aimed(card.id) ? targetsOf(battle, card, end).some((t) => t.id === a.id) : shootable(battle, hero, end, a))
+    const goal = target ? undefined : goalOf(battle, hero, enemiesOf(battle, hero))
+    score = (end, steps) =>
+      target
+        ? [harm(end), shot(end, target) ? 0 : 1, has(hero, 'phantom') && target.mark > 0 && !behind(end, target) ? 1 : 0, distance(end, target), steps]
+        : [harm(end), -aliens.filter((a) => shot(end, a)).length, goal ? distance(end, goal) : 0, steps]
+  }
+  return { ...(bestPath(routes, hero, score).at(-1) ?? { x: hero.x, y: hero.y }) }
+}
+
+/** Every play open now: each card of the hand at each target it may take, or none if it takes none; a card that moves the hero, to the tile tileFor picks. */
+export function plays(battle: Battle): Play[] {
+  return battle.pile.hand.flatMap((card, index): Play[] => {
     if (costOf(card) > battle.energy) return []
+    if (movesHero(card.id)) return aimed(card.id) && targetsOf(battle, card).length === 0 ? [] : [{ index, target: null, to: tileFor(battle, card) }]
     if (!aimed(card.id)) return [{ index, target: null }]
     return targetsOf(battle, card).map((t) => ({ index, target: t.id as number | null }))
   })
 }
 
-/** Plays at random, ending the turn as often as any one play. */
+/** Plays at random, ending the turn as often as any one play; a card that moves the hero, to a tile at random. */
 export function randomPlay(battle: Battle, rng: { rng: number }): Action {
   const open = plays(battle)
   const pick = randomInt(rng, open.length + 1)
-  return pick === open.length ? { type: 'endTurn' } : { type: 'play', ...open[pick] }
+  if (pick === open.length) return { type: 'endTurn' }
+  const ends = open[pick].to ? destinations(battle, battle.pile.hand[open[pick].index]) : []
+  return { type: 'play', ...open[pick], ...(ends.length > 0 ? { to: ends[randomInt(rng, ends.length)] } : {}) }
 }
 
 /** Damage the aliens mean to deal the hero this turn, past its Block. */
@@ -44,7 +78,7 @@ const threatOf = (battle: Battle, id: number) => {
  * Energy, a Power while the battle is young, a move that brings a target in reach. A `keen` player counts the attacks
  * a kill stops and blocks only what is coming; a plain one blocks whenever hurt is coming and hits the weakest alien.
  */
-function worth(battle: Battle, card: Card, target: Unit | undefined, keen: boolean, stranded: boolean): number {
+function worth(battle: Battle, card: Card, target: Unit | undefined, to: Tile | null | undefined, keen: boolean, stranded: boolean): number {
   const hero = heroOf(battle)!
   const k = CARDS[card.id]
   const n = (of: Parameters<typeof amount>[2]) => amount(card.id, card.level, of)
@@ -95,8 +129,7 @@ function worth(battle: Battle, card: Card, target: Unit | undefined, keen: boole
   value += (has(hero, 'sniper') ? 0.7 : 0.4) * n('aim')
   // A Retreat pays by the intents it dodges.
   if (n('retreat') > 0 && coming > 0 && hero.rooted === 0) {
-    const end = retreatPath(battle, hero, n('retreat')).at(-1)
-    if (end) value += (keen ? 1 : 0.8) * (coming - Math.max(0, threatAt(battle, hero, end) - (hero.block ?? 0)))
+    if (to) value += (keen ? 1 : 0.8) * (coming - Math.max(0, threatAt(battle, hero, to) - (hero.block ?? 0)))
   }
   // A move pays when it brings an attack in hand into reach.
   if ((n('move') > 0 || n('retreat') > 0) && !deals(card.id)) {
@@ -107,15 +140,16 @@ function worth(battle: Battle, card: Card, target: Unit | undefined, keen: boole
 
 /** Plays the open card worth the most for its Energy, ending the turn when none is worth playing. */
 export function bestPlay(battle: Battle, keen: boolean): Action {
-  let best: { index: number; target: number | null } | null = null
+  let best: Play | null = null
   let top = keen ? 0.4 : 0.2
   const open = plays(battle)
   // An attack in hand with no target: a move that brings one in reach pays.
   const stranded = battle.pile.hand.some((c, i) => deals(c.id) && !open.some((o) => o.index === i))
   for (const option of open) {
     const card = battle.pile.hand[option.index]
-    const target = battle.units.find((u) => u.id === option.target)
-    const score = worth(battle, card, target, keen, stranded) / (costOf(card) + 0.5)
+    // A card that moves the hero hits from the tile it takes it to.
+    const target = battle.units.find((u) => u.id === (option.target ?? (option.to ? targetsOf(battle, card, option.to)[0]?.id : undefined)))
+    const score = worth(battle, card, target, option.to, keen, stranded) / (costOf(card) + 0.5)
     if (score > top) {
       top = score
       best = option

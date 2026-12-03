@@ -33,8 +33,8 @@ const TERMS: Record<string, Keyword> = {
   Aim: { text: `Your next attack's first hit deals N more damage. Max ${AIM_MAX}. Lost at end of turn.` },
   Thorns: { text: '[When Hit], deal N damage to the attacker.' },
   // Moving and being moved.
-  Move: { text: 'Step up to N tiles: toward the target, else to the tile with the most aliens in reach.', forms: ['Moved'] },
-  Retreat: { text: 'Step up to N tiles away from the aliens, to where their [Intents] deal you least.' },
+  Move: { text: 'Step to a tile you choose, up to N away. An attack hits from there.', forms: ['Moved'] },
+  Retreat: { text: 'Step to a tile you choose, up to N away and no nearer the aliens. [Intents] out of reach miss.' },
   Knockback: { text: 'Push the target N tiles away. Stopped by something: [Impact]. Off a ledge or edge: [Fall].' },
   Pull: {},
   Fall: { text: `Off a ledge higher than its jump: ${FALL_DAMAGE} damage per level. Over an edge: a boss or you take ${EDGE_DAMAGE}, others die. Ignores [Armor].`, forms: ['Falls'] },

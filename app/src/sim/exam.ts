@@ -48,7 +48,7 @@ function fight(seed: number, foe: Exam | 'elite', { effects, stats }: Kit): { ro
       continue
     }
     const play = bestPlay(battle, true)
-    if (play.type === 'play') battle.queued = { index: play.index, target: play.target }
+    if (play.type === 'play') battle.queued = { index: play.index, target: play.target, to: play.to }
     else endTurn(battle)
   }
   const left = battle.units.filter(isSoldier).reduce((sum, h) => sum + Math.max(0, h.hp), 0)

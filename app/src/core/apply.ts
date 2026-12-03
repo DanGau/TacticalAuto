@@ -6,6 +6,7 @@ import { advance, choose, current, go, nextStop, ways } from './run'
 import { awaiting } from './combat'
 import { endTurn, whyNot } from './turn'
 import { type Run } from './run-state'
+import type { Tile } from './battle'
 import { gainRelic, takeRelic } from './rewards'
 import { sellFind } from './rewards'
 import { buyWare } from './rewards'
@@ -38,8 +39,8 @@ export type Action =
   | { type: 'advance' }
   /** Deploy phase: land, and begin. */
   | { type: 'enter' }
-  /** Battle, on the hero's turn: play the card at `index` of the hand, at the alien `target` if it is aimed. */
-  | { type: 'play'; index: number; target: number | null }
+  /** Battle, on the hero's turn: play the card at `index` of the hand, at the alien `target` if it is aimed, moving the hero to `to` if it moves it. */
+  | { type: 'play'; index: number; target: number | null; to?: Tile | null }
   /** Battle, on the hero's turn: end it. */
   | { type: 'endTurn' }
   /** Reward phase: take the relic at `index` of run.relicOffers. */
@@ -85,9 +86,9 @@ export function apply(run: Run, action: Action): Result {
     if (run.phase !== 'battle' || !battle || !awaiting(battle)) return no('not the hero\'s turn')
     if (action.type === 'endTurn') endTurn(battle)
     else {
-      const why = whyNot(battle, action.index, action.target)
+      const why = whyNot(battle, action.index, action.target, action.to)
       if (why) return no(why)
-      battle.queued = { index: action.index, target: action.target }
+      battle.queued = { index: action.index, target: action.target, to: action.to }
     }
     return ok
   }

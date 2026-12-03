@@ -1,12 +1,13 @@
 // What playing a card would do, read off playing it on copies of the battle: one without luck, others with each stroke of it.
 import { BASE_STATS, FRESH, GRID, type Battle, type Tile, type Unit } from './battle'
-import { amount } from './cards'
+import { amount, movesHero } from './cards'
 import { stepBattle } from './combat'
 import type { GameEvent } from './combat-event'
 import { onTile } from './fighters'
 import { walks } from './grid'
 import type { Label } from './sources'
-import { heroOf, hitTiles, targetsOf, whyNot, type Intent } from './turn'
+import { heroOf, hitTiles, intents, targetsOf, whyNot, type Intent } from './turn'
+import { fightPath, walk } from './pathing'
 
 /** The numbers of a unit a preview tells, flags as 0 or 1. */
 export const TOLD = ['hp', 'armor', 'block', 'temp', 'burn', 'chill', 'frozen', 'mark', 'numb', 'panicked', 'might', 'aim', 'reach', 'suppressed', 'exposed', 'rooted', 'booming', 'cloaked'] as const
@@ -47,9 +48,22 @@ export interface Mark {
   sure: boolean
 }
 
+/** An alien's attack on the hero, for `damage`; for one closing in, from the tile its move ends on. */
+export interface Strike {
+  id: number
+  damage: number
+  from?: Tile
+}
+
 export interface Preview {
   index: number
   target: number | null
+  /** The tile the card moves the hero to. */
+  to: Tile | null
+  /** The aliens that strike the hero on their turn once the card is played, as the board then stands. */
+  strikes: Strike[]
+  /** For a card that moves the hero: the aliens with no shot that their next move brings in reach of it, before the hero's own move. */
+  closing: Strike[]
   units: Forecast[]
   marks: Mark[]
   /** Each alien in view whose intent changes, and its intent then, unless it is gone. */
@@ -127,11 +141,11 @@ interface Outcome {
   rolls: number
 }
 
-function play(battle: Battle, index: number, target: number | null, lucky: (roll: number) => boolean, routes = walks): Outcome {
+function play(battle: Battle, index: number, target: number | null, to: Tile | null, lucky: (roll: number) => boolean, routes = walks): Outcome {
   let rolls = 0
   const copy = copyOf(battle, (chance) => chance >= 1 || (chance > 0 && lucky(rolls++)), routes)
   const units = new Map(copy.units.filter(known).map((u) => [u.id, u]))
-  copy.queued = { index, target }
+  copy.queued = { index, target, to }
   const events = stepBattle(copy)
   return { battle: copy, events, units, rolls }
 }
@@ -147,18 +161,18 @@ function broken(before: Battle, after: Battle): Omit<Mark, 'sure'>[] {
 }
 
 /** The plays luck allows: the one without it first, then all of it, then each way it may strike, fewest strokes first. */
-function outcomes(battle: Battle, index: number, target: number | null): Outcome[] {
-  const out = [play(battle, index, target, () => false)]
+function outcomes(battle: Battle, index: number, target: number | null, to: Tile | null): Outcome[] {
+  const out = [play(battle, index, target, to, () => false)]
   if (out[0].rolls === 0) return out
   const tries = broken(battle, out[0].battle).length > 0 ? TRIES_BREAKING : TRIES
   // On ground unbroken the routes the first play worked out hold for the rest.
   const known = walks.get(battle) ?? (tries === TRIES ? walks.get(out[0].battle) : undefined)
   const routes: typeof walks = known ? new WeakMap([[battle, known]]) : walks
-  out.push(play(battle, index, target, () => true, routes))
+  out.push(play(battle, index, target, to, () => true, routes))
   const ways = Array.from({ length: out[0].rolls }, (_, i) => [...Array<boolean>(i).fill(false), true])
   for (const way of ways) {
     if (out.length >= tries) break
-    const one = play(battle, index, target, (roll) => way[roll] ?? false, routes)
+    const one = play(battle, index, target, to, (roll) => way[roll] ?? false, routes)
     out.push(one)
     for (let i = way.length; i < one.rolls; i++) ways.push([...way, ...Array<boolean>(i - way.length).fill(false), true])
   }
@@ -258,13 +272,40 @@ function intentsOf(battle: Battle, all: Outcome[]): Preview['intents'] {
   })
 }
 
-/** What playing the card at `index` of the hand at `target` would do, telling no roll and nothing the player cannot know; null if it cannot be played so. */
-export function preview(battle: Battle, index: number, target: number | null): Preview | null {
-  if (battle.phase !== 'battle' || battle.stage !== 'play' || battle.queued || whyNot(battle, index, target) !== null) return null
-  const all = outcomes(battle, index, target)
+const strikesOf = (battle: Battle, hero: Unit): Strike[] => battle.intents.flatMap((i) => (i.kind === 'attack' && i.target === hero.id ? [{ id: i.id, damage: i.damage ?? 0 }] : []))
+
+/**
+ * The aliens of `after` with no shot at the hero whose move next round, each in turn as the move stage goes, brings
+ * it in reach; on a copy, which it leaves moved.
+ */
+function closing(after: Battle): Strike[] {
+  const hero = heroOf(after)
+  if (!hero) return []
+  const before = new Set(strikesOf(after, hero).map((s) => s.id))
+  const from = new Map<number, Tile>()
+  for (const alien of after.units.filter((u) => u.side === 'alien' && u.engaged && u.revealed && u.hp > 0 && !before.has(u.id))) {
+    const path = fightPath(after, alien)
+    if (path.length === 0) continue
+    walk(after, alien, path, [])
+    from.set(alien.id, { x: alien.x, y: alien.y })
+  }
+  return strikesOf({ ...after, intents: intents(after) }, hero).flatMap((s) => (from.has(s.id) ? [{ ...s, from: from.get(s.id) }] : []))
+}
+
+/** What playing the card at `index` of the hand at `target`, moving the hero to `to`, would do, telling no roll and nothing the player cannot know; null if it cannot be played so. */
+export function preview(battle: Battle, index: number, target: number | null, to: Tile | null = null): Preview | null {
+  if (battle.phase !== 'battle' || battle.stage !== 'play' || battle.queued || whyNot(battle, index, target, to) !== null) return null
+  const all = outcomes(battle, index, target, to)
+  const after = all[0].battle
+  const hero = heroOf(after)
+  // An alien the play would bring to light stays unknown.
+  const seen = (s: Strike) => battle.units.some((u) => u.id === s.id && u.revealed)
   return {
     index,
     target,
+    to,
+    strikes: hero ? strikesOf(after, hero).filter(seen) : [],
+    closing: movesHero(battle.pile.hand[index].id) ? closing(copyOf(after, () => false, walks)).filter(seen) : [],
     units: battle.units.filter(known).flatMap((u) => forecast(u, all) ?? []),
     marks: marksOf(battle, index, target, all),
     intents: intentsOf(battle, all),

@@ -14,6 +14,7 @@ import { empty, Shapes, type Point3 } from './shapes'
 import { ACROSS, tall } from './space'
 import { drawChunks, drawGhost, fade, phantom, PIP_ROW, stand } from './sprites'
 import { STANDOFF, type Sprite, type Stage } from './stage'
+import { aimLine } from './aims'
 
 /** A unit's ghost, and where its middle shows in the window. */
 export interface Ghost {
@@ -88,7 +89,7 @@ export function foresee(s: Stage, of: Preview | null): void {
   const ground = new Shapes()
   for (const mark of of.marks) lay(ground, mark)
   const hero = battle.units.find(isSoldier)
-  const touched = new Set([...of.units.map((f) => f.id), ...of.intents.map((i) => i.id), ...(hero ? [hero.id] : [])])
+  const touched = new Set([...of.units.map((f) => f.id), ...of.intents.map((i) => i.id), ...of.strikes.map((i) => i.id), ...of.closing.map((i) => i.id), ...(hero ? [hero.id] : [])])
   for (const unit of battle.units) {
     const sprite = s.sprites.get(unit.id)
     if (!sprite) continue
@@ -111,6 +112,7 @@ export function foresee(s: Stage, of: Preview | null): void {
     boards.push({ board: chunk, at: () => spot(sprite.tile.x, sprite.tile.y) })
     pulses.push((k) => (chunk.material.opacity = k))
   }
+  if (hero) answer(ground, battle, hero, of)
   const { mesh } = ground.build(true)
   const paint = mesh.material as MeshBasicMaterial
   Object.assign(paint, { transparent: true, depthTest: false, depthWrite: false })
@@ -210,6 +212,8 @@ const overlap = (a: Box, b: Box, gap: number) =>
 
 /** Every tile a preview shows something on, and the hero's. */
 export const tilesOf = (battle: Battle, of: Preview): Tile[] => [
+  ...battle.units.filter((u) => [...of.strikes, ...of.closing].some((s) => s.id === u.id)),
+  ...of.closing.flatMap((c) => c.from ?? []),
   ...battle.units.filter((u) => (u.side === 'human' && !u.civilian) || of.units.some((f) => f.id === u.id) || of.intents.some((i) => i.id === u.id)),
   ...of.units.flatMap((f) => [...(f.move ? [f.move.to] : []), ...f.strays]),
   ...of.marks,
@@ -226,6 +230,22 @@ export function previewed(s: Stage): { preview: Preview; ghosts: Ghost[]; boards
       return { id, x, y: y - RISE * k }
     }),
     boards: [...now.boards.values()],
+  }
+}
+
+/** The aliens' answer to the play: a line from each that strikes the hero to where the hero ends; for each closing in, its way to the tile its move ends on, and a fainter line on from there. */
+function answer(shapes: Shapes, battle: Battle, hero: Unit, of: Preview): void {
+  const end = (u: Tile & { id: number }) => of.units.find((f) => f.id === u.id)?.move?.to ?? u
+  const at = end(hero)
+  for (const { id } of of.strikes) {
+    const alien = battle.units.find((u) => u.id === id)
+    if (alien) aimLine(shapes, end(alien), at)
+  }
+  for (const { id, from } of of.closing) {
+    const alien = battle.units.find((u) => u.id === id)
+    if (!alien || !from) continue
+    aimLine(shapes, alien, from, COUNT, 0.7)
+    aimLine(shapes, from, at, INTENT, 0.4)
   }
 }
 
@@ -335,7 +355,10 @@ function incomingAfter(battle: Battle, hero: Unit, of: Preview): Badge[] {
 /** What a unit's board says while `of` shows: its intent, and if the play touches it, what becomes of it. */
 function tell(battle: Battle, unit: Unit, of: Preview, forecast?: Forecast): Badge[] {
   const dead = forecast?.gone?.how === 'dead'
-  const intent = dead && forecast!.gone!.sure ? [] : isSoldier(unit) ? incomingAfter(battle, unit, of) : intents(battle, unit, of)
+  const closer = of.closing.find((c) => c.id === unit.id)
+  const now = dead && forecast!.gone!.sure ? [] : isSoldier(unit) ? incomingAfter(battle, unit, of) : intents(battle, unit, of)
+  // One closing in says what it deals next turn in place of its move.
+  const intent = closer ? [...now.filter((b) => b.text !== intentBadge(battle, unit, { id: unit.id, kind: 'move' })?.text), { text: `➜ ⚔ ${closer.damage}`, color: INTENT }] : now
   if (!forecast) return intent
   const { changes, gone, notes } = forecast
   const out: Badge[] = []

@@ -344,8 +344,8 @@ export interface Battle {
   pile: { draw: Card[]; hand: Card[]; discard: Card[]; exhaust: Card[] }
   /** Energy left this turn. */
   energy: number
-  /** A card played, by its place in the hand, and its target: it resolves on the next beat. */
-  queued: { index: number; target: number | null } | null
+  /** A card played, by its place in the hand, its target, and the tile it moves the hero to: it resolves on the next beat. */
+  queued: { index: number; target: number | null; to?: Tile | null } | null
   /** What each alien in the fight will do on its turn, as the board stands. */
   intents: Intent[]
   /** Set by the landing until what it sets off lands, as the battle's first beat. */

@@ -210,7 +210,7 @@ const commands: Record<string, Command> = {
     for (let i = 1; i <= 10; i++) await send('touchMove', i)
     await send('touchEnd', 10)
   },
-  /** point <place>: moves the mouse over a place: "board", "unit:<id>" or a selector. */
+  /** point <place>: moves the mouse over a place: "board", "unit:<id>", "spot:<i>" (the i-th tile lit for the card picked up, -1 the last), "spot:near" or "spot:far" (the lit tile nearest or farthest the first alien found) or a selector. */
   async point(page, place) {
     const { x, y } = await placeOf(page, place)
     await page.mouse.move(x, y)
@@ -348,6 +348,13 @@ const STEP_MS = 16
 async function placeOf(page: Page, place: string): Promise<{ x: number; y: number }> {
   const at = await page.evaluate((place) => {
     if (place.startsWith('unit:')) return debug.place(Number(place.slice(5)))
+    if (place === 'spot:near' || place === 'spot:far') {
+      const alien = debug.snapshot().battle!.units.find((u) => u.side === 'alien' && u.revealed)
+      const at = alien && debug.place(alien.id)
+      const sign = place === 'spot:near' ? 1 : -1
+      return debug.spots().sort((a, b) => (at ? sign * (Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y)) : 0))[0] ?? null
+    }
+    if (place.startsWith('spot:')) return debug.spots().at(Number(place.slice(5))) ?? null
     if (place !== 'board') {
       const r = document.querySelector(place)?.getBoundingClientRect()
       return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null

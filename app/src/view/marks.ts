@@ -91,6 +91,15 @@ export function drawMarks(s: Stage, battle: Battle): void {
   for (const f of s.standing.values()) s.fences.add(f.mesh)
 }
 
+/** Lights each tile in `tiles`, ringing `on`. */
+export function drawSpots(s: Stage, tiles: Tile[], on: Tile | null): void {
+  const shapes = new Shapes()
+  for (const t of tiles) diamond(shapes, t.x, t.y, COLOR.human, t.x === on?.x && t.y === on.y ? 0.5 : 0.22, DECAL_LIFT * 2)
+  if (on) ring(shapes, on.x, on.y, 0xffffff, 3, 0.9)
+  s.spotted = tiles
+  lay(s.spots, shapes)
+}
+
 /** Dims a node of the scenery, or a unit, by `tint`. */
 function dim(node: Object3D, tint: number): void {
   node.traverse((part) => {

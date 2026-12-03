@@ -1,6 +1,6 @@
 # Cards
 
-Every action the hero takes in a battle is a card, after Slay the Spire [1]. Movement is automatic; cards attack, defend, move and build. Numbers live in `core/cards.ts` and `core/turn.ts`.
+Every action the hero takes in a battle is a card, after Slay the Spire [1]. The hero's own move is automatic; cards attack, defend, move and build. Numbers live in `core/cards.ts` and `core/turn.ts`.
 
 ## A round
 
@@ -12,11 +12,13 @@ The draw pile is the deck, shuffled at the start of a battle. When it runs out, 
 
 ## The hero's automatic move
 
-With an alien in the fight, the hero walks toward the nearest tile from which its weapon has a shot, by its class's or weapon's way: a melee hero closes in, a sniper keeps its distance. With none, it marches on its goal. It never attacks on its own. A card that moves the hero adds to this move; it never replaces a card play.
+With an alien in the fight, the hero walks toward the nearest tile from which its weapon has a shot, by its class's or weapon's way: a melee hero closes in, a sniper keeps its distance. With none, it marches on its goal. It never attacks on its own. A card that moves the hero adds to this move, to a tile the player chooses.
 
 ## Intents
 
 Over each engaged alien its intent shows, as in Slay the Spire: **Attack** with the damage it would deal and its target, **Panic** or **Hatch** for a power, or **Move** when it has no shot. Intents read the board as it stands and change as cards move the hero or the aliens. An alien whose target is out of its reach when its turn comes does not attack. So a card that moves the hero out of reach, or knocks an alien away, answers an intent as Block does. A dashed line runs from each alien about to strike the hero to it, and the hero's board shows the total, ⚠.
+
+No alien moves and shoots in one turn: the aliens move at the round's start and act after the hero's turn. So an alien with a shot strikes this turn, and one without moves next round and may strike the turn after. A Turret, Incubator or Hive Node never moves.
 
 ## Playing a card
 
@@ -24,10 +26,14 @@ A click or tap picks a card up; the same again, a click on the board, or draggin
 
 Picked up, or under the mouse, a card previews on the board what playing it does: ghosts where units end, the HP, Block, Armor, stacks and Energy after, kills, intents answered, tiles changed. `core/preview.ts` plays it on copies of the battle, so every rule is in it. It tells what happens without a lucky roll, and marks with 💥 what one may add. It knows nothing of an unseen alien but its glow, nor of the draw pile's order.
 
+## Moving by card
+
+A card with **Move** or **Retreat** asks for a tile. Picked up, it lights each tile it reaches: within its Move, those from which an attack has a target; within its Retreat, those no nearer the aliens. A tile tapped, or under the mouse, previews the hero there and the aliens' answer: a line from each alien that strikes it this turn, and from each that will move into reach, its way there, its board saying ➜ ⚔ and what it then deals. A second tap plays the card. A Phantom chooses for itself whether to end behind a Marked alien. Bots take the tile best for a shot, or for a Retreat the one the intents deal least.
+
 ## Card types
 
 - **Target.** A card that hits an alien opens with whom it hits ("**Highest HP**: Deal 12 damage."), and hits that alien, the nearest of equals. Only those in range and line of sight count. Conditions are assigned in `core/cards.ts`: shotguns hit the nearest, snipers the highest HP or farthest, executes the lowest HP, areas where most aliens are caught. **Marked** and **Burning** need one. **Any**, on rare cards only, lets the player pick. Before it is played, each card names its target, and each alien shows the hand slots that would hit it (⌖ 1 3).
-- **Attack.** Deals damage to an alien. It needs a target in range and line of sight from where the hero stands. With none, the card is greyed and says why ("No target in range 1."). A card with **Move** reaches a target within its move plus its range, stepping first.
+- **Attack.** Deals damage to an alien. It needs a target in range and line of sight from where the hero stands. With none, the card is greyed and says why ("No target in range 1."). A card with **Move** reaches a target within its move plus its range, stepping first to the tile chosen and hitting from there.
 - **Skill.** Block, moves, draw, Energy, healing and the like.
 - **Power.** Lasts the battle. Most lend a gear or relic effect to every attack, so the quantities below come from Powers.
 

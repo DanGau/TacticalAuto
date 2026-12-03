@@ -64,9 +64,9 @@ export interface Kind extends Flow {
   range?: number
   /** Aliens within this many tiles of the target take the damage too. */
   area?: number
-  /** Tiles the hero steps first, toward the target if it has one, else to the tile best placed for its weapon. */
+  /** Tiles the hero steps first, to a tile the player chooses; an attack hits from there. */
   move?: Up
-  /** Tiles the hero steps away from the aliens. */
+  /** Tiles the hero steps last, to a tile the player chooses no nearer the aliens. */
   retreat?: Up
   knock?: Up
   pull?: Up
@@ -274,6 +274,9 @@ export const aimed = (id: CardId) => {
   const k = CARDS[id]
   return deals(id) || !!(k.knock || k.pull || k.mark || k.stun || k.burn || k.chill || k.turret || k.fire || k.iceWall)
 }
+
+/** Whether the card moves the hero, to a tile the player chooses. */
+export const movesHero = (id: CardId) => !!(CARDS[id].move || CARDS[id].retreat)
 
 /** Whether the card deals damage: its own, or as much as a stat or a stack says. */
 export const deals = (id: CardId) => {

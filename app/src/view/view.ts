@@ -12,7 +12,7 @@ import { drawTerrain } from './board'
 import { aim, axes, bestTurn, clamped, closest, FIT, framing, HEIGHT, panned, picture, setHeights, settled, setRinged, spot, WIDTH, type Camera } from './camera'
 import { installControls } from './controls'
 import { callout, chest, effectCallout, shotCallout, sourceCallout, tagText } from './effects'
-import { drawFog, drawMarks } from './marks'
+import { drawFog, drawMarks, drawSpots } from './marks'
 import { COLOR, SOURCE } from './palette'
 import { play, team } from './play'
 import { ACROSS, TILE_H, TILE_W, YAW } from './space'
@@ -73,8 +73,14 @@ export interface View {
   placeOf(id: number): { x: number; y: number } | null
   /** Shows over the battle what a card would do; null takes it away. */
   preview(of: Preview | null): void
-  /** Brings what a lifted card's preview shows, or the aliens an Any card may take, in view above the bottom `panel` pixels of the screen, if it is not; null puts the camera back. */
-  focus(on: { preview: Preview } | { ids: number[] } | null, panel?: number): void
+  /** Brings what a lifted card's preview shows, or the aliens an Any card may take and the tiles a card may move the hero to, in view above the bottom `panel` pixels of the screen, if it is not; null puts the camera back. */
+  focus(on: { preview: Preview } | { ids: number[]; tiles?: Tile[] } | null, panel?: number): void
+  /** Lights the tiles a card may move the hero to, ringing the one chosen; none for an empty list. */
+  spots(tiles: Tile[], on: Tile | null): void
+  /** Of `among`, the tile drawn nearest a point of the window, within reach of it. */
+  tileAt(x: number, y: number, among: Tile[]): Tile | null
+  /** Where each lit tile shows in the window. */
+  spotted(): { x: number; y: number }[]
   /** The aliens a line shows will strike the hero. */
   aims(): number[]
   /** The preview shown, and where each ghost of it stands in the window. */
@@ -173,7 +179,7 @@ export async function createView(): Promise<View> {
   /** Where the camera was before a card was lifted. */
   let before: Camera | null = null
 
-  function focus(on: { preview: Preview } | { ids: number[] } | null, panel = 0): void {
+  function focus(on: { preview: Preview } | { ids: number[]; tiles?: Tile[] } | null, panel = 0): void {
     const battle = s.shown
     if (!battle || performance.now() < s.held) return
     const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : CAMERA_MS
@@ -182,7 +188,7 @@ export async function createView(): Promise<View> {
       before = null
       return
     }
-    const tiles = 'preview' in on ? tilesOf(battle, on.preview) : battle.units.filter((u) => isSoldier(u) || on.ids.includes(u.id))
+    const tiles = 'preview' in on ? tilesOf(battle, on.preview) : [...battle.units.filter((u) => isSoldier(u) || on.ids.includes(u.id)), ...(on.tiles ?? [])]
     const to = above(tiles, settled(s.camera.yaw), panel, closest() * NEARER)
     const { zoom } = to
     const clear = tiles.every((t) => {
@@ -205,6 +211,18 @@ export async function createView(): Promise<View> {
     focus,
     previewed: () => previewed(s),
     aims: () => s.aimed,
+    spots: (tiles, on) => drawSpots(s, tiles, on),
+    tileAt(x, y, among) {
+      const reach = Math.max(22, 0.5 * TILE_W * s.scale())
+      let best: { tile: Tile; d: number } | null = null
+      for (const tile of among) {
+        const at = s.onScreen(spot(tile.x, tile.y))
+        const d = Math.hypot(at.x - x, at.y - y)
+        if (d < reach && (!best || d < best.d)) best = { tile, d }
+      }
+      return best?.tile ?? null
+    },
+    spotted: () => s.spotted.map((t) => s.onScreen(spot(t.x, t.y))),
     turn(yaw) {
       if (yaw !== undefined) deployTurn = yaw
       return turnOf()

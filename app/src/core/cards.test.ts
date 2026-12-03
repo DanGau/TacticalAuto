@@ -67,9 +67,3 @@ test('a card played with no alien named hits the one it picks, the one the hand 
   expect(whyNot(at('barrage', []).battle, 0, null)).toBe('Choose a target.')
 })
 
-test('a Phantom with no target steps behind a Marked alien', () => {
-  const { battle, hero, aliens } = at('shadowStep', [{ mark: 2, facing: { x: -1, y: 0 } }], ['phantom'])
-  battle.queued = { index: 0, target: null }
-  resolve(battle)
-  expect(hero.x).toBeGreaterThan(aliens[0].x)
-})

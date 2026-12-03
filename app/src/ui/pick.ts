@@ -1,12 +1,12 @@
 // Picking up a card: hovering or lifting one previews it on the board; a second click, a click on the board, or dragging it there plays it.
 import type { Action } from '../core/apply'
-import type { Battle } from '../core/battle'
+import type { Battle, Tile } from '../core/battle'
 import type { Card } from '../core/cards'
-import { CARDS } from '../core/cards'
+import { CARDS, movesHero } from '../core/cards'
 import { awaiting } from '../core/combat'
 import { preview, type Preview } from '../core/preview'
 import type { Run } from '../core/run-state'
-import { targetsOf } from '../core/turn'
+import { destinations, targetsOf } from '../core/turn'
 import type { View } from '../view/view'
 import { HOLD_MS, STRAY } from './defs'
 import { blocked, fan, handPanel, hint, orb, targetButtons } from './hand'
@@ -39,6 +39,9 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
   let peek: number | null = null
   /** The alien pointed at for an Any card. */
   let pointed: number | null = null
+  /** The tile chosen for a card that moves the hero, and the tiles it may, worked out once a card. */
+  let spot: Tile | null = null
+  let reached: { card: Card; tiles: Tile[] } | null = null
   let press: Press | null = null
   /** Whether the click that ends a drag is still to come. */
   let dragged = false
@@ -46,8 +49,8 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
   /** The hand as last drawn, and the card last played. */
   let drawn: Card[] = []
   let played: Card | null = null
-  /** The preview shown, worked out once for a card and target. */
-  let showing: { card: Card; target: number | null; of: Preview | null } | null = null
+  /** The preview shown, worked out once for a card, target and tile. */
+  let showing: { card: Card; target: number | null; to: Tile | null; of: Preview | null } | null = null
 
   const live = () => (battle && awaiting(battle) ? battle : null)
   const indexOf = (card: Card) => battle!.pile.hand.indexOf(card)
@@ -58,21 +61,29 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
     return card && live() && blocked(battle!, indexOf(card)) === null ? card : null
   }
   const targetable = (card: Card, id: number | null) => (id !== null && targetsOf(battle!, card).some((u) => u.id === id) ? id : null)
+  const ends = (card: Card) => (reached?.card === card ? reached.tiles : (reached = { card, tiles: destinations(battle!, card) }).tiles)
+  /** Whether the card asks for a tile: it moves the hero, and the hero can go somewhere. */
+  const travels = (card: Card) => movesHero(card.id) && ends(card).length > 0
+  const same = (a: Tile | null, b: Tile | null) => a?.x === b?.x && a?.y === b?.y
+  /** The tile at a point of the window the card may move the hero to. */
+  const tileAt = (card: Card, x: number, y: number) => view.tileAt(x, y, ends(card))
 
   /** Shows the card picked up, else the one the mouse is over, on the board and in the hand. */
   function show(): void {
     const card = live() && (lifted ?? hovered)
     const target = card && any(card) ? (card === lifted ? pointed : null) : null
+    const to = card && card === lifted && travels(card) ? spot : null
+    view.spots(card && travels(card) ? ends(card) : [], to)
     if (!card) {
       if (showing) view.preview((showing = null))
-    } else if (showing?.card !== card || showing.target !== target) {
-      const now = { card, target, of: null as Preview | null }
+    } else if (showing?.card !== card || showing.target !== target || !same(showing.to, to)) {
+      const now = { card, target, to, of: null as Preview | null }
       showing = now
       view.preview(null)
       // A card only hovered rises first, and works out its preview once it has drawn.
       const work = () => {
         if (showing !== now || !live()) return
-        now.of = preview(battle!, indexOf(card), target)
+        now.of = preview(battle!, indexOf(card), target, to)
         view.preview(now.of)
         if (card !== lifted) show()
       }
@@ -96,13 +107,18 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
   }
 
   function lift(card: Card | null): void {
-    if (card !== lifted) pointed = null
+    if (card !== lifted) {
+      pointed = null
+      spot = null
+    }
     lifted = card
     show()
     // The board stays still under a drag.
     if (press) return
     const of = showing?.of
-    view.focus(!card ? null : of ? { preview: of } : { ids: targetsOf(battle!, card).map((u) => u.id) }, innerHeight - el.getBoundingClientRect().top)
+    const tiles = card && travels(card) ? ends(card) : []
+    const ids = card ? (tiles.length > 0 ? battle!.units.filter((u) => u.side === 'alien' && u.engaged && u.revealed && u.hp > 0) : targetsOf(battle!, card)).map((u) => u.id) : []
+    view.focus(!card ? null : of && tiles.length === 0 ? { preview: of } : { ids, tiles }, innerHeight - el.getBoundingClientRect().top)
   }
 
   /** Puts the card down; the mouse still over it shows it again only once it moves. */
@@ -111,15 +127,15 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
     lift(null)
   }
 
-  /** Plays the card picked up; an Any card waits for its alien. */
+  /** Plays the card picked up; an Any card waits for its alien, one that moves the hero for its tile. */
   function play(): void {
     if (!lifted || !live()) return
     const card = lifted
-    if (any(card) && pointed === null) return
-    const action: Action = { type: 'play', index: indexOf(card), target: any(card) ? pointed : null }
+    if ((any(card) && pointed === null) || (travels(card) && !spot)) return
+    const action: Action = { type: 'play', index: indexOf(card), target: any(card) ? pointed : null, to: travels(card) ? spot : null }
     flyOff(card)
     played = card
-    hovered = lifted = pointed = null
+    hovered = lifted = pointed = spot = null
     peek = null
     show()
     act(action)
@@ -146,19 +162,29 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
     const card = cardAt(button)
     if (!card) return lift(null)
     if (card !== lifted) lift(card)
-    else if (any(card) && pointed === null) lift(null)
+    else if ((any(card) && pointed === null) || (travels(card) && !spot)) lift(null)
     else play()
   })
 
   view.canvas.addEventListener('click', (e) => {
     if (!lifted || !live()) return
+    if (travels(lifted)) {
+      // A tile tapped once previews the hero there; tapped again, the card plays.
+      const tile = tileAt(lifted, e.clientX, e.clientY)
+      if (!tile) return
+      if (same(tile, spot)) return play()
+      spot = tile
+      return show()
+    }
     if (!any(lifted)) return play()
     const id = view.unitAt(e.clientX, e.clientY)
     if (id !== null) point(id)
   })
   view.canvas.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse' || !lifted || !any(lifted) || press || !live()) return
-    pointed = targetable(lifted, view.unitAt(e.clientX, e.clientY))
+    if (e.pointerType !== 'mouse' || !lifted || press || !live()) return
+    if (travels(lifted)) spot = tileAt(lifted, e.clientX, e.clientY)
+    else if (any(lifted)) pointed = targetable(lifted, view.unitAt(e.clientX, e.clientY))
+    else return
     show()
   })
 
@@ -293,8 +319,9 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
     const button = el.querySelector<HTMLElement>(`[data-card="${indexOf(press.card)}"]`)
     button?.classList.add('dragged')
     button?.style.setProperty('translate', `${(e.clientX - press.x) / zoom()}px ${(e.clientY - press.y) / zoom()}px`)
-    if (!any(press.card)) return
-    pointed = offBoard(e) ? null : targetable(press.card, view.unitAt(e.clientX, e.clientY))
+    if (travels(press.card)) spot = offBoard(e) ? null : tileAt(press.card, e.clientX, e.clientY)
+    else if (any(press.card)) pointed = offBoard(e) ? null : targetable(press.card, view.unitAt(e.clientX, e.clientY))
+    else return
     show()
   })
   const offBoard = (e: PointerEvent) => document.elementFromPoint(e.clientX, e.clientY) !== view.canvas
@@ -308,7 +335,7 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
     }
     if (state !== 'dragging') return
     dragged = true
-    if (e.type === 'pointercancel' || offBoard(e) || lifted !== card || (any(card) && pointed === null)) lift(null)
+    if (e.type === 'pointercancel' || offBoard(e) || lifted !== card || (any(card) && pointed === null) || (travels(card) && !spot)) lift(null)
     else play()
   }
   addEventListener('pointerup', release)
@@ -324,10 +351,12 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
   return (run) => {
     battle = run.phase === 'battle' && run.battle?.phase === 'battle' ? run.battle : null
     el.hidden = !battle
+    reached = null
     if (!live() || (lifted && indexOf(lifted) < 0)) lifted = pointed = null
     if (!live() || (hovered && indexOf(hovered) < 0)) hovered = null
     if (!battle || (peek !== null && peek >= battle.pile.hand.length)) peek = null
     if (lifted && pointed !== null) pointed = targetable(lifted, pointed)
+    if (!lifted || !ends(lifted).some((t) => same(t, spot))) spot = null
     if (showing) view.preview((showing = null))
     if (battle) {
       const next = handPanel(run, battle)

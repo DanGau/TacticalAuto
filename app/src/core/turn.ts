@@ -1,16 +1,16 @@
 // The hero's turn: Energy, drawing, playing a card and what it does, ending the turn; and each alien's intent.
 import { BASE_STATS, CHRONO_EVERY, GRID, isSoldier, PSI_RANGE, SPIT_DAMAGE, BURST_DAMAGE, MIGHT_MAX, type Battle, type Tile, type Unit } from './battle'
-import { aimed, amount, CARDS, costOf, deals, exhausts, type Card } from './cards'
+import { aimed, amount, CARDS, costOf, deals, exhausts, movesHero, type Card } from './cards'
 import { BEACON_BLOCK, DEADEYE_MARK, POWERHOUSE_ARMOR, TURRET_MAX } from './classes'
 import { PROP_BULK } from './terrain'
 import { fx } from './sources'
 import type { GameEvent } from './combat-event'
 import { blocked, distance, onGrid, walks } from './grid'
-import { enemiesOf, FIRE_TURNS, has, nearest, onTile, shootable } from './fighters'
-import { behind, shoot } from './attack'
+import { FIRE_TURNS, has, onTile, shootable } from './fighters'
+import { shoot } from './attack'
 import { FOES, pickFoes } from './foes'
 import { knockback } from './knockback'
-import { bestPath, goalOf, paths, walk } from './pathing'
+import { bestPath, paths, walk } from './pathing'
 import { canShoot, lineOfSight, odds } from './sight'
 import { chillUnit, kindle, markUnit, ride } from './stacks'
 import { moved, wound } from './wound'
@@ -107,33 +107,61 @@ const reachOf = (card: Card, hero: Unit) => (CARDS[card.id].range ?? hero.stats.
 /** Tiles the card moves the hero, none while it is rooted. */
 const stepsOf = (card: Card, hero: Unit) => (hero.rooted > 0 ? 0 : amount(card.id, card.level, 'move'))
 
-/** The aliens a card may be played at: of those revealed and in reach from where the hero stands or can step to, the one its condition picks, or each if the player picks. */
-export function targetsOf(battle: Battle, card: Card): Unit[] {
+/** The aliens a card may be played at: of those revealed and in reach from `from`, else from where the hero stands or can step to, the one its condition picks, or each if the player picks. */
+export function targetsOf(battle: Battle, card: Card, from?: Tile): Unit[] {
   const hero = heroOf(battle)
   if (!hero || !aimed(card.id)) return []
   const aliens = battle.units.filter((u) => u.side === 'alien' && u.revealed && u.hp > 0 && !u.cloaked)
   const aim = { ...hero, stats: { ...hero.stats, range: reachOf(card, hero) } }
   const steps = stepsOf(card, hero)
-  const ends: Tile[] = steps > 0 ? [hero, ...paths(battle, hero, steps).flatMap((p) => p.slice(-1))] : [hero]
+  const ends: Tile[] = from ? [from] : steps > 0 ? [hero, ...paths(battle, hero, steps).flatMap((p) => p.slice(-1))] : [hero]
   const valid = aliens.filter((a) => ends.some((end) => shootable(battle, aim, end, a)))
+  const at = from ?? hero
   const caught = (a: Unit) => {
-    const tiles = hitTiles(hero, card, a)
+    const tiles = hitTiles(at, card, a)
     return aliens.filter((u) => u !== a && onTile(tiles, u)).length
   }
-  return pickFoes(CARDS[card.id].foe!, valid, hero, caught)
+  return pickFoes(CARDS[card.id].foe!, valid, at, caught)
 }
 
-/** Why the card at `index` of the hand cannot be played at `target`, or null if it can. */
-export function whyNot(battle: Battle, index: number, target: number | null): string | null {
+/**
+ * The paths a card that moves the hero may take, one to each tile the player may choose, the hero's own first: up to
+ * its Move, to where an attack has a target; or up to its Retreat, no nearer the aliens in the fight. None while rooted.
+ */
+export function routesOf(battle: Battle, card: Card): Tile[][] {
+  const hero = heroOf(battle)
+  if (!hero || !movesHero(card.id) || hero.rooted > 0) return []
+  const n = (of: 'move' | 'retreat') => amount(card.id, card.level, of)
+  const all = paths(battle, hero, n('move') || n('retreat'))
+  const end = (path: Tile[]) => path.at(-1) ?? hero
+  if (n('move') > 0) return aimed(card.id) ? all.filter((p) => targetsOf(battle, card, end(p)).length > 0) : all
+  const aliens = battle.units.filter((u) => u.side === 'alien' && u.engaged && u.hp > 0)
+  const gap = (t: Tile) => Math.min(Infinity, ...aliens.map((a) => distance(a, t)))
+  return all.filter((p) => gap(end(p)) >= gap(hero))
+}
+
+/** The tiles a card that moves the hero may take it to: see routesOf. */
+export function destinations(battle: Battle, card: Card): Tile[] {
+  const hero = heroOf(battle)
+  return hero ? routesOf(battle, card).map((p) => ({ ...(p.at(-1) ?? { x: hero.x, y: hero.y }) })) : []
+}
+
+/** Why the card at `index` of the hand cannot be played at `target`, moving the hero to `to`, or null if it can. */
+export function whyNot(battle: Battle, index: number, target: number | null, to?: Tile | null): string | null {
   const card = battle.pile.hand[index]
   if (!card) return 'No such card.'
   if (costOf(card) > battle.energy) return 'Not enough [Energy].'
-  if (!aimed(card.id)) return null
-  const targets = targetsOf(battle, card)
-  const { only, tag } = FOES[CARDS[card.id].foe!]
-  if (targets.length === 0) return `No ${only ? `[${tag}] alien` : 'target'} in range ${reachOf(card, heroOf(battle)!)}.`
-  if (target === null) return CARDS[card.id].foe === 'any' ? 'Choose a target.' : null
-  return targets.some((t) => t.id === target) ? null : 'Not its target.'
+  if (aimed(card.id)) {
+    const targets = targetsOf(battle, card)
+    const { only, tag } = FOES[CARDS[card.id].foe!]
+    if (targets.length === 0) return `No ${only ? `[${tag}] alien` : 'target'} in range ${reachOf(card, heroOf(battle)!)}.`
+    if (target === null && CARDS[card.id].foe === 'any') return 'Choose a target.'
+    if (target !== null && !targets.some((t) => t.id === target)) return 'Not its target.'
+  }
+  if (!movesHero(card.id)) return null
+  const ends = destinations(battle, card)
+  if (!to) return ends.length > 0 ? 'Choose a tile.' : null
+  return onTile(ends, to) ? null : 'Not a tile it reaches.'
 }
 
 /** The slots of the hand, from 1, of the playable cards that would hit alien `id`. */
@@ -146,7 +174,6 @@ export function resolve(battle: Battle): GameEvent[] {
   battle.queued = null
   const hero = heroOf(battle)
   const pile = battle.pile
-  const aimedAt = queued.target ?? targetsOf(battle, pile.hand[queued.index])[0]?.id
   const [card] = pile.hand.splice(queued.index, 1)
   battle.energy -= costOf(card)
   if (exhausts(card) || CARDS[card.id].type === 'power') pile.exhaust.push(card)
@@ -155,9 +182,10 @@ export function resolve(battle: Battle): GameEvent[] {
   if (!hero) return events
   const kind = CARDS[card.id]
   const n = (of: Parameters<typeof amount>[2]) => amount(card.id, card.level, of)
-  const target = battle.units.find((u) => u.id === aimedAt)
   const src = { kind: 'card' as const, id: card.id }
-  if (stepsOf(card, hero) > 0) step(battle, hero, card, target, events)
+  if (queued.to && stepsOf(card, hero) > 0) go(battle, hero, toward(battle, hero, stepsOf(card, hero), queued.to), events)
+  // A card that moved the hero hits from where it stands.
+  const target = battle.units.find((u) => u.id === (queued.target ?? targetsOf(battle, card, hero)[0]?.id))
   const tiles = target ? hitTiles(hero, card, target) : []
   const caught = target ? [target, ...battle.units.filter((u) => u.side === 'alien' && u !== target && u.revealed && tiles.some((t) => t.x === u.x && t.y === u.y))] : []
   battle.actor = hero.id
@@ -199,7 +227,7 @@ export function resolve(battle: Battle): GameEvent[] {
   if (marked) markUnit(marked, DEADEYE_MARK)
   battle.marking = null
   battle.actor = null
-  if (n('retreat') > 0 && hero.rooted === 0) retreat(battle, hero, n('retreat'), events)
+  if (n('retreat') > 0 && hero.rooted === 0 && queued.to) retreat(battle, hero, toward(battle, hero, n('retreat'), queued.to), events)
   if (kind.from !== 'block') hero.block = (hero.block ?? 0) + n('block')
   hero.reach += n('reach')
   hero.armor += n('armor')
@@ -278,30 +306,11 @@ function strike(battle: Battle, hero: Unit, target: Unit, damage: number, range:
   return events
 }
 
-/** The hero steps toward `target` to the nearest tile with a shot at it, or as near as it gets; with no target, behind the nearest Marked alien for a Phantom, else to the tile with a shot at the most aliens, nearest where the hero would head on its own. */
-function step(battle: Battle, hero: Unit, card: Card, at: Unit | undefined, events: GameEvent[]): void {
-  const aim = { ...hero, stats: { ...hero.stats, range: CARDS[card.id].damage ? reachOf(card, hero) : hero.stats.range } }
-  const aliens = battle.units.filter((u) => u.side === 'alien' && u.revealed)
-  const target = at ?? (has(hero, 'phantom') ? nearest(aliens.filter((u) => u.mark > 0 && !u.cloaked), hero) : undefined)
-  const harm = (end: Tile) => (onTile(battle.acid, end) || onTile(battle.fire, end) ? 1 : 0)
-  const goal = target ? undefined : goalOf(battle, hero, enemiesOf(battle, hero))
-  const path = bestPath(paths(battle, hero, stepsOf(card, hero)), hero, (end, steps) =>
-    target ? [harm(end), shootable(battle, aim, end, target) ? 0 : 1, has(hero, 'phantom') && target.mark > 0 && !behind(end, target) ? 1 : 0, distance(end, target), steps] : [harm(end), -aliens.filter((a) => shootable(battle, aim, end, a)).length, goal ? distance(end, goal) : 0, steps],
-  )
-  go(battle, hero, path, events)
-}
+/** The path of up to `steps` tiles to `to`, or as near it as the hero gets. */
+const toward = (battle: Battle, hero: Unit, steps: number, to: Tile) => bestPath(paths(battle, hero, steps), hero, (end, n) => [distance(end, to), n])
 
-/** The path a Retreat of up to `tiles` takes: to the tile where the aliens' intents deal the hero least, then farthest from the nearest. */
-export function retreatPath(battle: Battle, hero: Unit, tiles: number): Tile[] {
-  const aliens = battle.units.filter((u) => u.side === 'alien' && u.engaged)
-  if (aliens.length === 0) return []
-  const harm = (end: Tile) => (onTile(battle.acid, end) || onTile(battle.fire, end) ? 1 : 0)
-  return bestPath(paths(battle, hero, tiles), hero, (end, steps) => [harm(end), threatAt(battle, hero, end), -Math.min(...aliens.map((a) => distance(a, end))), steps])
-}
-
-/** A Retreat; a Beacon gains Block per tile. */
-function retreat(battle: Battle, hero: Unit, tiles: number, events: GameEvent[]): void {
-  const path = retreatPath(battle, hero, tiles)
+/** A Retreat along `path`; a Beacon gains Block per tile. */
+function retreat(battle: Battle, hero: Unit, path: Tile[], events: GameEvent[]): void {
   go(battle, hero, path, events)
   if (has(hero, 'support')) hero.block = (hero.block ?? 0) + BEACON_BLOCK * path.length
 }

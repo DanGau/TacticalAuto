@@ -1,21 +1,23 @@
 // Class rules, Turrets, per-stack payoffs, the rider cap, and the cancels and their bridges.
 import { expect, test } from 'vitest'
 import { arena } from './arena'
-import { BRIDGE_FACTOR, CHILL_SLIDE, GRID, THERMAL_FACTOR, type Battle, type Effect } from './battle'
+import { BRIDGE_FACTOR, CHILL_SLIDE, GRID, THERMAL_FACTOR, type Battle, type Effect, type Tile } from './battle'
 import { amount, type CardId } from './cards'
 import { BEACON_BLOCK, BEACON_HEAL, CRYO_KNOCK, DEADEYE_MARK, PHANTOM_CAP, PHANTOM_FACTOR, RIDER_CAP, TURRET_DAMAGE, VANGUARD_DAMAGE } from './classes'
 import { stepBattle } from './combat'
 import type { GameEvent } from './combat-event'
-import { endTurn, resolve, retreatPath, whyNot } from './turn'
+import { destinations, endTurn, resolve, routesOf, whyNot } from './turn'
 import { TUNING } from './tuning'
+import { tileFor } from '../bots/play'
 
-/** Plays `id` at `target` from a fresh hand of it alone, with Energy to spare. */
-function play(battle: Battle, id: CardId, target: number | null = null): GameEvent[] {
+/** Plays `id` at `target` from a fresh hand of it alone, with Energy to spare; a card that moves the hero, to `to`, else as far as it goes. */
+function play(battle: Battle, id: CardId, target: number | null = null, to?: Tile): GameEvent[] {
   battle.pile.hand = [{ id, level: 1 }]
   battle.energy = 9
   battle.stage = 'play'
-  expect(whyNot(battle, 0, target)).toBeNull()
-  battle.queued = { index: 0, target }
+  const at = to ?? destinations(battle, battle.pile.hand[0]).at(-1) ?? null
+  expect(whyNot(battle, 0, target, at)).toBeNull()
+  battle.queued = { index: 0, target, to: at }
   return resolve(battle)
 }
 
@@ -37,7 +39,8 @@ const hurt = (id: CardId) => amount(id, 1, 'damage')
 
 test('Vanguard: once a card has moved the hero this turn, its hits deal VANGUARD_DAMAGE more', () => {
   const { battle, aliens } = setup(['assault'], [{ x: 14, y: 10 }])
-  play(battle, 'advance')
+  battle.pile.hand = [{ id: 'advance', level: 1 }]
+  play(battle, 'advance', null, tileFor(battle, battle.pile.hand[0])!)
   play(battle, 'pointBlank', aliens[0].id)
   expect(40 - aliens[0].hp).toBe(hurt('pointBlank') + VANGUARD_DAMAGE)
   const still = setup(['assault'])
@@ -80,7 +83,7 @@ test('Deadeye: the first hit each turn Marks; Aim is kept past the turn, lost wi
 
 test('Beacon: each tile of Retreat gains Block; a kill heals', () => {
   const { battle, hero, aliens } = setup(['support'], [{ x: 12, y: 10 }])
-  const tiles = retreatPath(battle, hero, amount('fallBack', 1, 'retreat')).length
+  const tiles = routesOf(battle, { id: 'fallBack', level: 1 }).at(-1)!.length
   expect(tiles).toBeGreaterThan(0)
   play(battle, 'fallBack')
   expect(hero.block).toBe(BEACON_BLOCK * tiles)
@@ -148,15 +151,17 @@ test("Phantom: a hit from behind on a Marked alien deals the card's damage PHANT
   expect(99 - aliens[0].hp).toBe(hurt('haymaker') + TUNING.markDamage + PHANTOM_CAP)
 })
 
-test('Phantom: a move toward a Marked alien ends behind it; toward an unmarked one, in front', () => {
-  const end = (mark: number) => {
+test('Phantom: a bot moves behind a Marked alien, with an attack or none; toward an unmarked one, in front', () => {
+  const end = (id: CardId, mark: number) => {
     const { battle, hero, aliens } = setup(['phantom'], [{ x: 12, y: 10 }])
     Object.assign(aliens[0], { mark, facing: { x: -1, y: 0 } })
-    play(battle, 'rush', aliens[0].id)
+    battle.pile.hand = [{ id, level: 1 }]
+    play(battle, id, null, tileFor(battle, battle.pile.hand[0])!)
     return hero.x - aliens[0].x
   }
-  expect(end(1)).toBeGreaterThan(0)
-  expect(end(0)).toBeLessThan(0)
+  expect(end('rush', 1)).toBeGreaterThan(0)
+  expect(end('shadowStep', 1)).toBeGreaterThan(0)
+  expect(end('rush', 0)).toBeLessThan(0)
 })
 
 test('Knocked back, an alien turns away from the hero', () => {
