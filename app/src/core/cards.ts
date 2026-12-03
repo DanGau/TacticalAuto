@@ -110,8 +110,8 @@ const cards = {
   shieldBash: strike('Shield Bash', 0, undefined, { block: [3, 4], from: 'block', foe: 'nearest' }),
   jab: strike('Jab', [4, 5], undefined, { hits: 2, makes: ['shots'], foe: 'nearest' }),
   defend: { name: 'Defend', type: 'skill', rarity: 'basic', cost: 1, block: [7, 10] },
-  advance: { name: 'Advance', type: 'skill', rarity: 'basic', cost: 0, move: [3, 4] },
-  fallBack: { name: 'Fall Back', type: 'skill', rarity: 'basic', cost: 0, retreat: [3, 4] },
+  advance: { name: 'Advance', type: 'skill', rarity: 'basic', cost: 1, move: [3, 4] },
+  fallBack: { name: 'Fall Back', type: 'skill', rarity: 'basic', cost: 1, retreat: [3, 4] },
   steadyAim: { name: 'Steady Aim', type: 'skill', rarity: 'basic', cost: 1, aim: [5, 8], retain: true },
   // Each class's signature card, 1 in its starter deck.
   heroicLeap: { name: 'Heroic Leap', type: 'attack', rarity: 'basic', classes: ['assault'], cost: 2, move: [4, 5], damage: [5, 7], range: 1, area: 1, makes: ['moved'], foe: 'crowded' },
@@ -151,7 +151,7 @@ const cards = {
   flurry: { name: 'Flurry', weapons: ['sword'], type: 'attack', rarity: 'common', cost: 2, damage: [3, 4], hits: 4, range: 1, makes: ['shots'], foe: 'weakest' },
   combo: { name: 'Combo', weapons: ['fists'], type: 'attack', rarity: 'common', cost: 1, damage: [2, 3], hits: 3, range: 1, knock: 1, makes: ['shots', 'moved', 'impact'], foe: 'nearest' },
   // Weapon skills.
-  reposition: { name: 'Reposition', weapons: ['sniper', 'lmg'], type: 'skill', rarity: 'common', cost: 0, retreat: 2, aim: [3, 5] },
+  reposition: { name: 'Reposition', weapons: ['sniper', 'lmg'], type: 'skill', rarity: 'common', cost: 1, retreat: 2, aim: [3, 5] },
   bipod: { name: 'Bipod', weapons: ['lmg', 'sniper'], type: 'skill', rarity: 'common', cost: 1, aim: [7, 10] },
   smoke: { name: 'Smoke Screen', weapons: ['rifle', 'sniper', 'shotgun', 'smg', 'lmg', 'pistols'], type: 'skill', rarity: 'rare', cost: 1, retreat: 2, cloak: true, exhaust: true },
   // Skills any hero may find.
@@ -205,7 +205,7 @@ const cards = {
   flashFreeze: { name: 'Flash Freeze', type: 'attack', rarity: 'common', classes: ['cryo'], cost: 1, damage: [2, 3], range: 4, area: 1, chill: 2, makes: ['chill'], foe: 'crowded' },
   conductor: { name: 'Cryo Coil', type: 'power', rarity: 'rare', classes: ['cryo'], cost: [1, 0], ...relic('conductor') },
   backstab: { name: 'Backstab', type: 'attack', rarity: 'common', classes: ['phantom'], cost: 1, damage: [8, 11], range: 1, foe: 'marked' },
-  momentum: { name: 'Momentum', type: 'skill', rarity: 'common', classes: ['assault'], bridges: ['sniper'], cost: 0, move: [2, 3], block: [4, 6] },
+  momentum: { name: 'Momentum', type: 'skill', rarity: 'common', classes: ['assault'], bridges: ['sniper'], cost: 1, move: [2, 3], block: [4, 6] },
   bulwarkSlam: { name: 'Bulwark Slam', type: 'attack', rarity: 'common', classes: ['heavy'], cost: 1, from: 'armor', reads: ['armor'], foe: 'nearest' },
   brace: { name: 'Brace', type: 'skill', rarity: 'common', classes: ['heavy'], bridges: ['sniper', 'smg', 'pistols'], cost: 1, block: [8, 11], aim: 4 },
   executionersCut: { name: "Executioner's Cut", type: 'attack', rarity: 'common', classes: ['sniper'], bridges: ['hammer', 'sword', 'fists'], cost: 1, damage: [5, 7], range: 1, perMark: [3, 4], reads: ['mark'], foe: 'weakest' },
@@ -218,7 +218,7 @@ const cards = {
   coldSnap: { name: 'Cold Snap', type: 'attack', rarity: 'rare', classes: ['cryo'], bridges: ['smg', 'sword'], cost: 1, range: 5, chill: 3, perChill: [2, 3], makes: ['chill'], foe: 'strongest' },
   iceWall: { name: 'Ice Wall', type: 'skill', rarity: 'common', classes: ['cryo'], cost: 1, range: 5, chill: 2, iceWall: true, makes: ['chill'], foe: 'nearest' },
   markPrey: { name: 'Mark the Prey', type: 'skill', rarity: 'common', classes: ['phantom'], cost: 0, range: 6, mark: [2, 3], makes: ['mark'], foe: 'strongest' },
-  shadowStep: { name: 'Shadow Step', type: 'skill', rarity: 'rare', classes: ['phantom'], bridges: ['lmg'], cost: 0, move: [4, 6], retain: true },
+  shadowStep: { name: 'Shadow Step', type: 'skill', rarity: 'rare', classes: ['phantom'], bridges: ['lmg'], cost: 1, move: [4, 6], retain: true },
 } satisfies Record<string, Kind | (Omit<Kind, 'lends' | 'text' | 'makes' | 'reads'> & { relic: RelicId })>
 
 // Relics import combat, which imports this module, so a relic is read only once everything has loaded.

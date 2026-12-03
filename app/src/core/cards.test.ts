@@ -1,7 +1,7 @@
 // Target conditions: every aimed card has one, and each picks its alien, ties broken the same way every time.
 import { expect, test } from 'vitest'
 import { arena } from './arena'
-import { aimed, CARDS, CARD_IDS, STARTERS, cardText, type CardId } from './cards'
+import { aimed, amount, CARDS, CARD_IDS, movesHero, STARTERS, cardText, type CardId } from './cards'
 import { FOES } from './foes'
 import { resolve, slotsAt, targetsOf, whyNot } from './turn'
 
@@ -67,3 +67,7 @@ test('a card played with no alien named hits the one it picks, the one the hand 
   expect(whyNot(at('barrage', []).battle, 0, null)).toBe('Choose a target.')
 })
 
+
+test('every card that moves the hero costs at least 1 Energy, upgraded too', () => {
+  expect(CARD_IDS.filter((id) => movesHero(id) && [1, 2].some((level) => amount(id, level, 'cost') < 1))).toEqual([])
+})
