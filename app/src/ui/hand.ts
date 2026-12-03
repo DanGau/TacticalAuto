@@ -55,3 +55,38 @@ export const targetButtons = (battle: Battle, card: Card, pointed: number | null
   targetsOf(battle, card)
     .map((u) => `<button class="target${u.id === pointed ? ' on' : ''}" data-target="${u.id}">${nameOf(u)} ❤${u.hp}${u.armor ? ` ⛨${u.armor}` : ''}</button>`)
     .join('')
+
+/** Screen pixels a card raised to read clears the edge of the screen by, and how far its neighbours part, as a share of a card. */
+const EDGE = 4
+const PART = 0.3
+
+/**
+ * Lays the cards in `cards` out as a fan held at the bottom of the screen. The card at `focus`, raised to read,
+ * straightens and grows by the `--grow` its style sets, kept on the screen; its neighbours part.
+ */
+export function fan(cards: HTMLElement, focus: number | null): void {
+  const all = [...cards.querySelectorAll<HTMLElement>('[data-card]')]
+  if (all.length === 0) return
+  const [n, w, room] = [all.length, all[0].offsetWidth, cards.clientWidth]
+  const grow = Number(getComputedStyle(cards).getPropertyValue('--grow')) || 1
+  const step = n > 1 ? Math.min(w * 1.04, (room - w) / (n - 1)) : 0
+  const tilt = Math.min(4, 20 / n)
+  all.forEach((card, i) => {
+    const k = i - (n - 1) / 2
+    const raised = i === focus
+    const part = focus === null || raised ? 0 : Math.sign(i - focus) * w * PART
+    const reach = (room - w * (raised ? grow : 1.2)) / 2 - EDGE
+    const x = Math.max(-reach, Math.min(reach, k * step + part))
+    // A card just dealt takes its place at once, not sliding out from the middle.
+    const fresh = !card.style.getPropertyValue('--x')
+    if (fresh) card.style.transition = 'none'
+    card.classList.toggle('raised', raised)
+    card.style.setProperty('--x', `${x}px`)
+    card.style.setProperty('--y', raised ? '-6px' : `${(k * k * 6) / n}px`)
+    card.style.setProperty('--r', raised ? '0deg' : `${k * tilt}deg`)
+    card.style.setProperty('--s', raised ? String(grow) : '1')
+    if (!fresh) return
+    void card.offsetWidth
+    card.style.removeProperty('transition')
+  })
+}

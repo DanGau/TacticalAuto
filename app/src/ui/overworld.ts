@@ -6,8 +6,7 @@ import { RELICS, type Relic } from '../core/relics'
 import { plain } from '../core/keywords'
 import { relicIcon } from './relic-icons'
 import { CARDS, cardText } from '../core/cards'
-import { cardIcon } from './card-icons'
-import { deckGrid, deckView } from './card-face'
+import { cardFace, deckGrid, deckView } from './card-face'
 import { current, legOf, KEYS, ways, nextStop } from '../core/run'
 import { type Run } from '../core/run-state'
 import { type Stop } from '../core/run-state'
@@ -185,7 +184,7 @@ function shopShelves(run: Run): { name: string; picks: Pick[] }[] {
   const cards = shop.cards.map(({ id, sold }, index): Pick => {
     const { name, rarity } = CARDS[id]
     const price = CARD_PRICE[rarity]
-    return { key: `c${index}`, action: { type: 'buyCard', index }, look: `cardware ${rarity}`, body: card(`${rarity} card`, `${cardIcon(id)} ${name}`, `${price} supplies`, sold) + definitions(cardText(id), CARDS[id]), detail: `<p><b>${name}</b>. ${describe(cardText(id), CARDS[id], held)}</p>`, go: `Tap again to add it to your deck for ${price} supplies`, block: poor(price), spent: sold }
+    return { key: `c${index}`, action: { type: 'buyCard', index }, look: `cardware ${rarity}`, body: `${cardFace(run, { id, level: 1 })}${sold ? PURCHASED : `<small class="price">${price} supplies</small>`}`, detail: `<p><b>${name}</b>. ${describe(cardText(id), CARDS[id], held)}</p>`, go: `Tap again to add it to your deck for ${price} supplies`, block: poor(price), spent: sold }
   })
   const remove: Pick = { key: 'x', attrs: 'data-remove="open"', look: 'cardware remove', body: card('service', '✂ Remove a card', `${REMOVE_PRICE} supplies`, shop.removed), detail: `<p><b>Remove a card.</b> Take 1 card out of your deck for good. Once a shop.</p>`, go: 'Tap again to pick the card', block: run.deck.length > 0 ? poor(REMOVE_PRICE) : 'No cards', spent: shop.removed }
   const medkit: Pick = { key: 'm', action: { type: 'medkit' }, look: 'medkit', body: card('medkit', '✚ Medkit', `${MEDKIT.price} supplies`, shop.medkit), detail: `<p><b>Medkit.</b> Heal ${MEDKIT.heal}. Single use. A safehouse heals to full.</p>`, go: `Tap again to pay ${MEDKIT.price} supplies`, block: wounded(run) ? poor(MEDKIT.price) : 'Full health', spent: shop.medkit }

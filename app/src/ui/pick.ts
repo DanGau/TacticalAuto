@@ -9,10 +9,12 @@ import type { Run } from '../core/run-state'
 import { targetsOf } from '../core/turn'
 import type { View } from '../view/view'
 import { HOLD_MS, STRAY } from './defs'
-import { blocked, handPanel, hint, orb, targetButtons } from './hand'
+import { blocked, fan, handPanel, hint, orb, targetButtons } from './hand'
 
 /** Pixels a mouse moves before a press on a card drags it. */
 const DRAG_PX = 6
+/** How long a card played takes to leave the hand. */
+const FLY_MS = 260
 
 /** A press on a card: where and when, and whether it has dragged the card out. */
 interface Press {
@@ -31,6 +33,8 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
   /** The card picked up, and the one the mouse is over. */
   let lifted: Card | null = null
   let hovered: Card | null = null
+  /** The place in the hand of the card the mouse or keyboard is on, playable or not, raised to read. */
+  let peek: number | null = null
   /** The alien pointed at for an Any card. */
   let pointed: number | null = null
   let press: Press | null = null
@@ -57,10 +61,23 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
     if (!card) {
       if (showing) view.preview((showing = null))
     } else if (showing?.card !== card || showing.target !== target) {
-      showing = { card, target, of: preview(battle!, indexOf(card), target) }
-      view.preview(showing.of)
+      const now = { card, target, of: null as Preview | null }
+      showing = now
+      view.preview(null)
+      // A card only hovered rises first, and works out its preview once it has drawn.
+      const work = () => {
+        if (showing !== now || !live()) return
+        now.of = preview(battle!, indexOf(card), target)
+        view.preview(now.of)
+        if (card !== lifted) show()
+      }
+      if (card === lifted) work()
+      else requestAnimationFrame(() => setTimeout(work))
     }
     for (const button of el.querySelectorAll<HTMLElement>('[data-card]')) button.classList.toggle('on', !!lifted && battle!.pile.hand[Number(button.dataset.card)] === lifted)
+    const raised = lifted ?? hovered
+    const cards = el.querySelector<HTMLElement>('.cards')
+    if (cards) fan(cards, raised && battle ? indexOf(raised) : peek)
     shown()
     if (!battle) return
     set('.orb', orb(battle, showing?.of ?? null))
@@ -95,7 +112,9 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
     const card = lifted
     if (any(card) && pointed === null) return
     const action: Action = { type: 'play', index: indexOf(card), target: any(card) ? pointed : null }
+    flyOff(card)
     hovered = lifted = pointed = null
+    peek = null
     show()
     act(action)
   }
@@ -146,18 +165,48 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
     putDown()
   })
 
+  /** Shows the card played leaving the hand for the board. */
+  function flyOff(card: Card): void {
+    const button = el.querySelector<HTMLElement>(`[data-card="${indexOf(card)}"]`)
+    if (!button || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const zoom = Number(getComputedStyle(el).zoom) || 1
+    const r = button.getBoundingClientRect()
+    const ghost = button.cloneNode(true) as HTMLElement
+    ghost.classList.remove('on', 'dragged')
+    ghost.removeAttribute('data-card')
+    Object.assign(ghost.style, { position: 'fixed', left: `${r.left / zoom}px`, top: `${r.top / zoom}px`, width: `${r.width / zoom}px`, height: `${r.height / zoom}px`, margin: '0', transform: 'none', translate: 'none', zIndex: '60', pointerEvents: 'none' })
+    document.body.append(ghost)
+    ghost.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-70px) scale(0.8)', opacity: 0 }], { duration: FLY_MS, easing: 'cubic-bezier(0.4, 0, 1, 1)' }).onfinish = () => ghost.remove()
+  }
+
+  const peekAt = (target: EventTarget | null) => {
+    const button = (target as Element | null)?.closest?.<HTMLElement>('[data-card]')
+    return button && el.contains(button) ? Number(button.dataset.card) : null
+  }
   el.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || press) return
     const card = cardAt(e.target)
-    if (card === hovered) return
+    const at = peekAt(e.target)
+    if (card === hovered && at === peek) return
     hovered = card
+    peek = at
     show()
   })
   el.addEventListener('pointerleave', () => {
-    if (!hovered || press) return
+    if ((!hovered && peek === null) || press) return
     hovered = null
+    peek = null
     show()
   })
+  el.addEventListener('focusin', (e) => {
+    peek = peekAt(e.target)
+    show()
+  })
+  el.addEventListener('focusout', () => {
+    peek = null
+    show()
+  })
+  addEventListener('resize', () => battle && show())
 
   el.addEventListener('pointerdown', (e) => {
     const card = e.button === 0 && !press ? cardAt(e.target) : null
@@ -214,6 +263,7 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
     el.hidden = !battle
     if (!live() || (lifted && indexOf(lifted) < 0)) lifted = pointed = null
     if (!live() || (hovered && indexOf(hovered) < 0)) hovered = null
+    if (!battle || (peek !== null && peek >= battle.pile.hand.length)) peek = null
     if (lifted && pointed !== null) pointed = targetable(lifted, pointed)
     if (showing) view.preview((showing = null))
     if (battle) {

@@ -273,6 +273,7 @@ const commands: Record<string, Command> = {
       if (how === 'hold') await touch('touchStart')
       else await page.mouse.move(at.x, at.y)
       await page.waitForTimeout(how === 'hold' ? 600 : 50)
+      await cardsSettled(page)
       const fault = await page.evaluate(
         ([selector, i]) => {
           const host = document.querySelectorAll(selector)[Number(i)]
@@ -295,7 +296,7 @@ const commands: Record<string, Command> = {
       if (name && (i === 0 || fault)) await commands.screenshot(page, name)
       if (how === 'hold') await touch('touchEnd')
       else await page.mouse.move(0, 0)
-      await page.waitForTimeout(50)
+      await cardsSettled(page)
       if (fault) throw new Error(`${size}: ${selector} #${i} ${fault}`)
       if ((await state()) !== before) throw new Error(`${size}: reading ${selector} #${i} changed the game`)
       if (await page.evaluate(() => !document.getElementById('defs')!.hidden)) throw new Error(`${size}: ${selector} #${i} keeps its definitions up`)
@@ -322,6 +323,13 @@ const commands: Record<string, Command> = {
     }
     return results
   },
+}
+
+/** Waits for each card raised or lowered to come to rest. */
+async function cardsSettled(page: Page): Promise<void> {
+  await page.waitForTimeout(50)
+  await page.evaluate(() => Promise.allSettled([...document.querySelectorAll('.tcard')].flatMap((e) => e.getAnimations()).map((a) => a.finished)))
+  await page.waitForTimeout(50)
 }
 
 /**

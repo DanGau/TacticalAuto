@@ -41,14 +41,15 @@
       #hand .tcard.dragged { z-index: 1; opacity: 0.5; pointer-events: none; transition: none; }
       #hand .targets { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 6px; }
       #hand .target { padding: 8px 12px; border: 2px solid #ff5a5a; border-radius: 8px; background: #2a1518; color: #ffd0d0; font-weight: bold; cursor: pointer; }
-      #hand .cards { display: flex; gap: 6px; justify-content: center; }
-      #hand .cards .tcard { flex: 0 1 132px; aspect-ratio: auto; min-height: 150px; }
+      #hand .cards { --cw: 132px; --ch: 184px; --grow: 1.3; position: relative; height: calc(var(--ch) + 14px); }
+      #hand .cards .tcard { position: absolute; bottom: 10px; left: 50%; width: var(--cw); height: var(--ch); margin-left: calc(var(--cw) / -2); aspect-ratio: auto; transform: translate(var(--x, 0), var(--y, 0)) rotate(var(--r, 0)) scale(var(--s, 1)); transform-origin: 50% 100%; transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.2s, opacity 0.2s; }
+      #hand .cards .tcard.raised { z-index: 5; filter: none; }
       #hand .cards .tcard[aria-disabled] { cursor: default; }
-      #hand .cards .tcard.inert { opacity: 0.55; filter: grayscale(0.7); }
-      button.tcard .gem, div.tcard .gem { width: 18px; height: 18px; transform: none; border-radius: 50%; display: grid; place-items: center; font: bold 12px sans-serif; color: #10141c; }
-      .tcard .type { position: absolute; top: 6px; right: 8px; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; color: var(--rc); }
-      @media (max-width: 600px) { #hand .cards { gap: 3px; } #hand .cards .tcard { min-height: 0; padding: 22px 4px 4px; font-size: 13px; gap: 2px; } #hand .cards .tcard .name { font-size: 15px; } #hand .cards .tcard .text { font-size: 13px; } #hand .cards .tcard .here { font-size: 12px; } #hand .cards .tcard .art { display: none; } #hand .orb { min-width: 44px; height: 44px; font-size: 13px; } #hand .piles { font-size: 11px; } }
-      @media (orientation: landscape) and (max-height: 500px) { #hand .cards .tcard { min-height: 0; padding: 4px 3px; } #hand .cards .tcard .art { display: none; } #hand .orb { min-width: 38px; height: 38px; } #hand .end { padding: 6px 10px; } }
+      #hand .cards .tcard.inert:not(.raised) { opacity: 0.6; filter: grayscale(0.7); }
+      #hand .cards .tcard.inert.raised .text { opacity: 0.8; }
+      @media (prefers-reduced-motion: reduce) { #hand .cards .tcard { transition: none; } }
+      @media (max-width: 600px) { #hand .cards { --cw: 118px; --ch: 168px; --grow: 1.6; } #hand .cards .tcard .text { padding: 3px; font-size: 11cqi; } #hand .cards .tcard .art { height: 26cqi; } #hand .orb { min-width: 44px; height: 44px; font-size: 13px; } #hand .piles { font-size: 11px; } }
+      @media (orientation: landscape) and (max-height: 500px) { #hand .cards { --cw: 112px; --ch: 124px; --grow: 1.4; } #hand .cards .tcard .art { height: 16cqi; } #hand .cards .tcard .art .ricon { width: 14cqi; height: 14cqi; } #hand .cards .tcard .name { min-height: 2.2em; } #hand .cards .tcard .text { padding: 2px 3px; } #hand .orb { min-width: 38px; height: 38px; } #hand .end { padding: 6px 10px; } }
       /* The briefing as a film: bars across the top and bottom, a muted grade, and the edges sunk into dark. */
       body::before, body::after { content: ''; position: fixed; left: 0; right: 0; z-index: 4; height: 0; background: #000; transition: height 0.9s ease-in-out; pointer-events: none; }
       body::before { top: 0; }
@@ -207,7 +208,7 @@
         .recruit .rule { font-size: 15px; }
         .recruit .starter { align-self: stretch; }
         .recruit .starter .deck { grid-template-columns: repeat(3, 1fr); gap: 6px; }
-        .recruit .starter .deck .tcard { min-height: 96px; padding: 22px 4px 6px; font-size: 13px; }
+        .recruit .starter .deck .tcard { min-height: 96px; font-size: 13px; }
         .recruit .starter .tcard .art { display: none; }
         .recruit .starter .tcard .name { font-size: 14px; }
         .recruit .starter .tcard .text { font-size: 13px; }
@@ -221,7 +222,7 @@
         .recruit .rule { font-size: 12px; }
         .recruit .starter { align-self: stretch; }
         .recruit .starter .deck { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 5px; }
-        .recruit .starter .deck .tcard { min-height: 0; padding: 26px 4px 5px; }
+        .recruit .starter .deck .tcard { min-height: 0; }
         .recruit .starter .tcard .art { display: none; }
         .recruit .actions button { padding: 8px; }
       }
@@ -367,6 +368,10 @@
       .picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
       button.pick { flex: none; display: flex; flex-direction: column; gap: 4px; width: min(136px, calc((100vw - 48px) / 3)); height: 92px; padding: 8px; overflow: hidden; text-align: left; line-height: 1.25; border: 2px solid #3a465c; }
       button.pick > small:first-child { text-transform: capitalize; }
+      button.pick:has(> .tcard) { height: auto; padding: 0; border: 0; background: none; align-items: center; }
+      button.pick > .tcard { width: 100%; }
+      button.pick.armed > .tcard { box-shadow: inset 0 0 0 1.5px var(--rc), inset 0 0 0 3.5px #0b0e15, 0 0 0 2px #ffd166, 0 0 18px #ffd166aa; }
+      button.pick.blocked > .tcard { filter: grayscale(0.6); opacity: 0.7; }
       button.pick .price, button.pick .purchased { margin-top: auto; }
       button.pick .rounds { margin-top: auto; color: #9fb3c8; }
       button.pick.medkit { border-color: #6fd08c; }
@@ -386,18 +391,25 @@
     @media (max-width: 600px) { .gearswap.relics .swap { grid-template-columns: 1fr; } .gearswap.relics .side { display: grid; grid-template-columns: 56px 1fr; column-gap: 12px; align-items: center; text-align: left; } .gearswap.relics .side .art { grid-row: span 3; width: 56px; height: 56px; margin: 0; } .gearswap.relics .side .art :is(.ricon, .icon) { width: 44px; height: 44px; } }
     @media (max-height: 520px) { .gearswap.relics .side .art { width: 48px; height: 48px; margin: 0; } .gearswap.relics .side .art :is(.ricon, .icon) { width: 38px; height: 38px; } .gearswap.relics .side { font-size: 12px; } }
     @keyframes newglow { from { box-shadow: 0 0 0 3px #4dd8ff33, 0 0 16px #4dd8ff44; } to { box-shadow: 0 0 0 3px #4dd8ff66, 0 0 34px #4dd8ffaa; } }
-    .tcard { --rc: #9aa6bd; position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; min-width: 0; aspect-ratio: 5 / 7; box-sizing: border-box; padding: 9px 7px 7px; border: 2px solid var(--rc); border-radius: 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 24%, #1b2232), #141a26 45%); box-shadow: inset 0 0 0 3px #0d111a, 0 2px 8px #0008; color: #e6ecf5; font: inherit; font-size: 11px; line-height: 1.25; text-align: center; transition: transform 0.12s, box-shadow 0.12s; }
-    .tcard.rare { --rc: #4da3ff; } .tcard.epic { --rc: #c77dff; } .tcard.basic { --rc: #6b7385; }
-    .tcard .gem { position: absolute; top: 6px; left: 6px; width: 9px; height: 9px; transform: rotate(45deg); background: var(--rc); box-shadow: 0 0 6px var(--rc); }
-    .tcard .art { display: grid; place-items: center; width: 100%; flex: 0 0 auto; height: 46px; border-radius: 6px; background: radial-gradient(circle, color-mix(in srgb, var(--rc) 32%, transparent), transparent 70%); }
-    .tcard .art .ricon { width: 40px; height: 40px; color: var(--rc); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--rc) 60%, transparent)); }
-    .tcard .name { font-size: 12.5px; line-height: 1.15; }
+    .tcard { --tc: #6b7385; --rc: #8f98ab; position: relative; display: flex; flex-direction: column; align-items: stretch; width: 100%; min-width: 0; aspect-ratio: 5 / 7; box-sizing: border-box; padding: 5px; border: 0; border-radius: 11px; background: linear-gradient(160deg, color-mix(in srgb, var(--tc) 80%, #fff 20%), color-mix(in srgb, var(--tc) 50%, #06080d) 55%, color-mix(in srgb, var(--tc) 75%, #06080d)); box-shadow: inset 0 0 0 1.5px var(--rc), inset 0 0 0 3.5px #0b0e15, 0 3px 10px #000a; color: #e6ecf5; font: inherit; font-size: 11px; line-height: 1.25; text-align: center; container-type: inline-size; }
+    .tcard.is-attack { --tc: #b4463a; } .tcard.is-skill { --tc: #2c8aa0; } .tcard.is-power { --tc: #8352c4; }
+    .tcard.basic { --rc: #7d8698; } .tcard.common { --rc: #dfe4ec; } .tcard.rare { --rc: #6fb6ff; } .tcard.epic { --rc: #ffd166; }
+    .tcard .gem { position: absolute; z-index: 2; top: 3px; left: 3px; display: grid; place-items: center; width: clamp(20px, 19cqi, 30px); height: clamp(20px, 19cqi, 30px); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6d0, #ffd166 45%, #b97c0c); box-shadow: 0 0 0 2px #0b0e15, 0 0 0 3px var(--rc), 0 2px 4px #000; color: #10141c; font: 800 clamp(12px, 11cqi, 18px)/1 system-ui, sans-serif; }
+    .tcard .name { position: relative; z-index: 1; display: grid; place-items: center; min-height: 2.3em; margin: 1px 0 0 clamp(9px, 8cqi, 14px); padding: 2px 4px 2px clamp(9px, 9cqi, 15px); box-sizing: border-box; border: 1px solid color-mix(in srgb, var(--rc) 70%, transparent); border-radius: 3px 12px 12px 3px; background: linear-gradient(#273042, #10151f); box-shadow: 0 2px 3px #0008; font-size: clamp(9px, 10cqi, 16px); line-height: 1.1; text-wrap: balance; overflow-wrap: anywhere; }
     .tcard.up .name { color: #6fe08c; }
-    .tcard .text { font-size: 10.5px; color: #c9d3e2; }
-    .tcard .here { width: 100%; margin-top: auto; padding: 3px 4px; box-sizing: border-box; border-radius: 4px; background: #0d111a; color: #ffd166; font-size: 10px; }
+    .tcard .art { position: relative; display: grid; place-items: center; flex: 0 0 auto; height: 36cqi; margin-top: 3px; overflow: hidden; border-radius: 4px; background: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--tc) 85%, #fff 15%), #0a0e17 80%); box-shadow: inset 0 0 0 1px #000a, inset 0 0 14px #000c; }
+    .tcard .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .tcard .scene .motif { fill: none; stroke: #fff; stroke-opacity: 0.2; stroke-width: 0.7; }
+    .tcard .scene .glow { fill: #fff; opacity: 0.3; }
+    .tcard .scene .city { fill: #070a10; opacity: 0.92; }
+    .tcard .art .ricon { position: relative; width: 24cqi; height: 24cqi; color: #fff; filter: drop-shadow(0 0 5px var(--tc)) drop-shadow(0 1px 1px #000); }
+    .tcard .type { display: flex; justify-content: space-between; gap: 4px; margin-top: 2px; padding: 1px 5px; border-radius: 3px; background: #0b0e15d0; color: #e6ecf5; font-size: clamp(7px, 6.4cqi, 11px); line-height: 1.4; letter-spacing: 1px; text-transform: uppercase; }
+    .tcard .type i { font-style: normal; color: var(--rc); }
+    .tcard .text { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; margin-top: 3px; padding: 4px 5px; border-radius: 4px; background: linear-gradient(#ffffff0d, #0000 40%), #121722; box-shadow: inset 0 0 0 1px #ffffff12; color: #dfe5ee; font-size: clamp(9px, 8.6cqi, 15px); }
+    .tcard .here { margin-top: 3px; padding: 3px 4px; border-radius: 4px; background: #0b0e15; color: #ffd166; font-size: clamp(9px, 8cqi, 14px); }
     button.tcard { cursor: pointer; }
-    button.tcard:hover { filter: brightness(1.12); }
-    .tcard.on, .tcard[data-on] { border-color: #ffd166; box-shadow: inset 0 0 0 3px #0d111a, 0 0 0 2px #ffd166, 0 0 16px #ffd16688; transform: translateY(-3px); }
+    button.tcard:hover { filter: brightness(1.1); }
+    .tcard.on, .tcard[data-on] { box-shadow: inset 0 0 0 1.5px var(--rc), inset 0 0 0 3.5px #0b0e15, 0 0 0 2px #ffd166, 0 0 18px #ffd166aa; }
     .tcard.out { opacity: 0.45; filter: grayscale(1); }
     .tcard.inert .here { color: #ff6b6b; }
     .tcard.out::after { content: 'OUT'; position: absolute; top: 38%; left: 0; right: 0; font-weight: 800; letter-spacing: 2px; color: #ff6b6b; }
@@ -417,8 +429,8 @@
     #drop .fuse b { color: #c77dff; margin-right: 4px; }
     #drop .fuse.on { border-style: solid; background: #3a2550; box-shadow: 0 0 10px #c77dff88; }
     button.pick.cardware { border-color: #9aa6bd; } button.pick.cardware.rare { border-color: #4da3ff; } button.pick.cardware.epic { border-color: #c77dff; } button.pick.cardware.remove { border-color: #ff6b6b; }
-    @media (max-width: 600px) { .tcard { padding: 10px 7px 7px; border-radius: 12px; font-size: 15px; } .tcard .name { font-size: 17px; } .tcard .text { font-size: 15px; } .tcard .here { font-size: 14px; } .tcard .art { height: 52px; } .tcard .art .ricon { width: 44px; height: 44px; } .tcard .gem { width: 12px; height: 12px; } .deck { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); } .deck .tcard { min-height: 200px; } #drop { width: calc((100vw - 32px) / var(--ui, 1)); } #drop .hand .tcard { min-height: 230px; } #drop .fuse { font-size: 15px; } #drop .hand-head { font-size: 18px; } }
-    @media (orientation: landscape) and (max-height: 500px) { #drop .hand .tcard { min-height: 0; padding: 6px 5px 5px; } #drop .tcard .art { height: 24px; } #drop .tcard .art .ricon { width: 22px; height: 22px; } #drop .tcard .text { font-size: 9.5px; } #drop .ground-text { display: none; } #drop .hand-head { margin: 4px 0 2px; font-size: 13px; } #drop .fuse { margin-top: 4px; padding: 4px 6px; font-size: 11px; } .tcard { aspect-ratio: auto; } }
+    @media (max-width: 600px) { .tcard { padding: 6px; border-radius: 12px; font-size: 15px; } .deck { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); } .deck .tcard { min-height: 200px; } #drop { width: calc((100vw - 32px) / var(--ui, 1)); } #drop .hand .tcard { min-height: 230px; } #drop .fuse { font-size: 15px; } #drop .hand-head { font-size: 18px; } }
+    @media (orientation: landscape) and (max-height: 500px) { #drop .hand .tcard { min-height: 0; } #drop .tcard .art { height: 24px; } #drop .tcard .art .ricon { width: 22px; height: 22px; } #drop .tcard .text { font-size: 9.5px; } #drop .ground-text { display: none; } #drop .hand-head { margin: 4px 0 2px; font-size: 13px; } #drop .fuse { margin-top: 4px; padding: 4px 6px; font-size: 11px; } .tcard { aspect-ratio: auto; } }
     #drop > button.primary:disabled { opacity: 0.45; cursor: default; }
     #drop .auto { margin: 8px 0 0; text-align: center; color: #9aa6bd; }
     #drop > button.primary { margin-top: 6px; padding: 12px; font-size: 18px; font-weight: bold; letter-spacing: 1px; color: #10141c; background: #ffd166; border-color: #ffd166; }

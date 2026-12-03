@@ -48,8 +48,11 @@ export function installDefs(keepClear: (host: HTMLElement) => Box[], quiet: () =
   let shownHtml = ''
   let mouse: { x: number; y: number } | null = null
 
+  /** The outermost description under a point: a card shown inside a shop's pick is read as the pick. */
   const hostAt = (x: number, y: number) => {
-    return document.elementFromPoint(x, y)?.closest<HTMLElement>(HOSTS) ?? null
+    let host = document.elementFromPoint(x, y)?.closest<HTMLElement>(HOSTS) ?? null
+    while (host?.parentElement?.closest<HTMLElement>(HOSTS)) host = host.parentElement.closest<HTMLElement>(HOSTS)
+    return host
   }
   const defined = (host: HTMLElement) => host.querySelector('.defs') !== null
   const hide = () => {
@@ -61,6 +64,11 @@ export function installDefs(keepClear: (host: HTMLElement) => Box[], quiet: () =
     shown = host
     shownHtml = defs
     panel.innerHTML = defs
+    panel.hidden = true
+    // A card raised to read grows first; the panel waits to stand clear of where it ends.
+    requestAnimationFrame(() => void Promise.allSettled(host.getAnimations().map((a) => a.finished)).then(() => shown === host && place(host)))
+  }
+  const place = (host: HTMLElement) => {
     panel.hidden = false
     const zoom = Number(getComputedStyle(panel).zoom) || 1
     const at = host.getBoundingClientRect()
