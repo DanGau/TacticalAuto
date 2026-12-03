@@ -5,9 +5,7 @@ import { UPLINK_REACH } from '../core/fighters'
 import { EXTRACT_REACH } from '../core/goals'
 import { ARENA_KINDS, featureOf } from '../core/arena-kinds'
 import { visibleTiles } from '../core/sight'
-import { awaiting } from '../core/combat'
-import { heroOf, threatMap } from '../core/turn'
-import { INTENT } from './badges'
+import { drawAims } from './aims'
 import { DECAL_LIFT, spot } from './camera'
 import { fence } from './fences'
 import { COLOR, mixTint } from './palette'
@@ -75,9 +73,8 @@ export function drawMarks(s: Stage, battle: Battle): void {
     // Those the mission turns on are named; every other alien speaks for itself.
     for (const u of battle.units.filter((a) => a.side === 'alien' && (a.target || a.boss))) marks.push(label(!u.boss ? '🎯 COMMANDER' : battle.goal === 'ambush' ? 'THE HUNTER' : battle.place === 'hive' ? 'THE SOURCE' : 'GUARDIAN', u, COLOR.contact, 20))
   }
-  s.threat = battle.phase === 'battle' && awaiting(battle) ? threatMap(battle).filter((t) => t.damage > 0) : []
-  threat(s.threat, heroOf(battle), tint, marks)
   lay(s.zones, tint)
+  drawAims(s, battle)
   // A fence rings each zone in play: the landing, the uplink to hold, the way out.
   const rings: [Tile, number, number][] = []
   if (battle.phase === 'deploy' && !s.briefing && battle.entry) rings.push([battle.entry, ENTRY_RADIUS, COLOR.zoneHover])
@@ -92,17 +89,6 @@ export function drawMarks(s: Stage, battle: Battle): void {
   s.standing = next
   s.fences.clear()
   for (const f of s.standing.values()) s.fences.add(f.mesh)
-}
-
-/** Darker the more it deals, up to this damage. */
-const THREAT_FULL = 8
-
-/** Each tile the hero may move to this turn, tinted by the damage the aliens' intents would deal it there, the number on it; the hero's own tells it on its board. */
-function threat(tiles: Stage['threat'], hero: Tile | undefined, tint: Shapes, marks: Label[]): void {
-  for (const { tile, damage } of tiles) {
-    diamond(tint, tile.x, tile.y, INTENT, 0.16 + 0.34 * Math.min(1, damage / THREAT_FULL), DECAL_LIFT * 2)
-    if (tile.x !== hero?.x || tile.y !== hero.y) marks.push({ ...label(`${damage}`, tile, INTENT, 13), outline: 4 })
-  }
 }
 
 /** Dims a node of the scenery, or a unit, by `tint`. */

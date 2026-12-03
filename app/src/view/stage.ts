@@ -87,6 +87,10 @@ export class Stage {
   readonly units = new Group()
   /** What the card in hand would do, drawn over the rest. */
   readonly preview = new Group()
+  /** A line from each alien whose intent strikes the hero, hidden while a card previews. */
+  readonly aims = new Group()
+  /** The aliens `aims` draws a line from. */
+  aimed: number[] = []
   /** The holographic fences round the zones in play, by what and where each is, so one already standing stays up. */
   readonly fences = new Group()
   standing = new Map<string, ReturnType<typeof fence>>()
@@ -109,8 +113,6 @@ export class Stage {
   roofs: { tiles: Set<number>; box: { x1: number; y1: number; x2: number; y2: number }; fade: { value: number }; mesh: Mesh }[] = []
   /** The tiles the hero sees, by index; null before the landing. */
   seen: boolean[] | null = null
-  /** The tiles the board marks with the damage the hero would take there. */
-  threat: { tile: Tile; damage: number }[] = []
   /** The battle on screen. */
   shown: Battle | null = null
   camera = aim({ x: 0, y: 0 }, FIT)
@@ -133,7 +135,7 @@ export class Stage {
     for (const c of [this.canvas, this.overlay]) Object.assign(c.style, { position: 'fixed', left: '0', top: '0' })
     this.overlay.style.pointerEvents = 'none'
     document.body.prepend(this.overlay)
-    this.scene.add(this.chasm, this.terrain, this.zones, this.fences, this.acid, this.fog, this.lurk, this.units, this.preview)
+    this.scene.add(this.chasm, this.terrain, this.zones, this.fences, this.acid, this.fog, this.lurk, this.units, this.aims, this.preview)
     this.scene.fog = this.haze
     this.zones.renderOrder = 1
     // The cliffs fade into the depths, so draw before the units, or they paint over one levitating over the drop.

@@ -16,7 +16,7 @@ With an alien in the fight, the hero walks toward the nearest tile from which it
 
 ## Intents
 
-Over each engaged alien its intent shows, as in Slay the Spire: **Attack** with the damage it would deal and its target, **Panic** or **Hatch** for a power, or **Move** when it has no shot. Intents read the board as it stands and change as cards move the hero or the aliens. An alien whose target is out of its reach when its turn comes does not attack. So a card that moves the hero out of reach, or knocks an alien away, answers an intent as Block does.
+Over each engaged alien its intent shows, as in Slay the Spire: **Attack** with the damage it would deal and its target, **Panic** or **Hatch** for a power, or **Move** when it has no shot. Intents read the board as it stands and change as cards move the hero or the aliens. An alien whose target is out of its reach when its turn comes does not attack. So a card that moves the hero out of reach, or knocks an alien away, answers an intent as Block does. A dashed line runs from each alien about to strike the hero to it, and the hero's board shows the total, ⚠.
 
 ## Playing a card
 

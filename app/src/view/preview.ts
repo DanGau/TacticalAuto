@@ -72,6 +72,7 @@ export function foresee(s: Stage, of: Preview | null): void {
     for (const unit of was.battle.units) if (s.sprites.has(unit.id)) stand(s.sprites.get(unit.id)!, was.battle, unit)
   }
   const battle = s.shown
+  s.aims.visible = !of
   if (!of || !battle) return
   const pulses: ((k: number) => void)[] = []
   const boards: { board: Billboard; at: () => Point3 }[] = []

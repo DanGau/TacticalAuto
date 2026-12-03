@@ -2,7 +2,7 @@
 import { BLAST_RADIUS, isSoldier, type Battle, type Tile } from '../core/battle'
 import { awaiting } from '../core/combat'
 import { distance } from '../core/grid'
-import { heroOf, threatMap } from '../core/turn'
+import { heroOf } from '../core/turn'
 import type { GameEvent } from '../core/combat-event'
 import { srcOf } from '../core/sources'
 import { overlaps, STAGGER } from '../core/pace'
@@ -75,8 +75,8 @@ export interface View {
   preview(of: Preview | null): void
   /** Brings what a lifted card's preview shows, or the aliens an Any card may take, in view above the bottom `panel` pixels of the screen, if it is not; null puts the camera back. */
   focus(on: { preview: Preview } | { ids: number[] } | null, panel?: number): void
-  /** The tiles marked with the damage the hero would take there. */
-  threat(): { tile: Tile; damage: number }[]
+  /** The aliens a line shows will strike the hero. */
+  aims(): number[]
   /** The preview shown, and where each ghost of it stands in the window. */
   previewed(): { preview: Preview; ghosts: Ghost[] } | null
 }
@@ -121,12 +121,12 @@ export async function createView(): Promise<View> {
     return [...team(battle), ...(engaged.length > 0 ? engaged : found)]
   }
 
-  /** Where the hero's turn plays out: the tiles a card in hand may move it to, and the aliens that strike it or stand near. */
+  /** Where the hero's turn plays out: the hero and the aliens that strike it or stand near. */
   function reach(battle: Battle): Tile[] {
     const hero = heroOf(battle)
     if (!hero) return team(battle)
     const near = battle.units.filter((u) => u.side === 'alien' && u.revealed && u.hp > 0 && (distance(u, hero) <= NEAR || battle.intents.some((i) => i.id === u.id && i.target === hero.id)))
-    return [...team(battle), ...threatMap(battle).map((t) => t.tile), ...near]
+    return [...team(battle), ...near]
   }
 
   /** The turn the deploy screen is seen at: set by the intro, else a tall screen turns the map to lie down its length. */
@@ -204,7 +204,7 @@ export async function createView(): Promise<View> {
     preview: (of) => foresee(s, of),
     focus,
     previewed: () => previewed(s),
-    threat: () => s.threat,
+    aims: () => s.aimed,
     turn(yaw) {
       if (yaw !== undefined) deployTurn = yaw
       return turnOf()

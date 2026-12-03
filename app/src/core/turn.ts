@@ -325,15 +325,6 @@ export function threatAt(battle: Battle, hero: Unit, tile: Tile): number {
     return incoming(all, hero) + PANIC_THREAT * all.filter((i) => i.target === hero.id && i.kind === 'ability').length
   })
 }
-
-/** Each tile a card in hand may move the hero to, and its own, with the damage the aliens' intents would deal it there. */
-export function threatMap(battle: Battle): { tile: Tile; damage: number }[] {
-  const hero = heroOf(battle)
-  if (!hero) return []
-  const steps = hero.rooted > 0 ? 0 : Math.max(0, ...battle.pile.hand.map((c) => Math.max(amount(c.id, c.level, 'move'), amount(c.id, c.level, 'retreat'))))
-  const ends: Tile[] = [{ x: hero.x, y: hero.y }, ...(steps > 0 ? paths(battle, hero, steps).filter((p) => p.length > 0).map((p) => p.at(-1)!) : [])]
-  return ends.map((tile) => ({ tile, damage: standingOn(hero, tile, () => incoming(intents(battle), hero)) }))
-}
 export const PANIC_THREAT = 3
 
 function go(battle: Battle, hero: Unit, path: Tile[], events: GameEvent[]): void {

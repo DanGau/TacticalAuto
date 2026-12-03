@@ -72,6 +72,7 @@ Where each system lives under `app/src/`. Each file's first line says what it ow
 | `preview.ts` | What the card in hand would do, shown on the board: ghosts, health chunks, boards, tiles |
 | `badges.ts` | The stacks and counts over a unit's head, the same size on any screen |
 | `marks.ts` | Ground marks: the way in, goals, fences, acid, fog, glows |
+| `aims.ts` | Dashed lines from each alien about to strike the hero to it |
 | `board.ts` | Building the battlefield's ground, props, walls, roofs |
 | `edges.ts` | The ground's edge lines, each drawn once |
 | `props.ts` | Boxes props and walls are drawn from; trees |
