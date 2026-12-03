@@ -19,7 +19,7 @@ interface Box {
 
 const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
 
-/** Where a `w` by `h` box goes on the `screen`: inside it, off `avoid` as far as it can be, then off `spare`, then nearest `host`. */
+/** Where a `w` by `h` box goes on the `screen`: inside it and off `host`, off `avoid` as far as it can be, then off `spare`, then nearest `host`. */
 export function spotFor(w: number, h: number, screen: { w: number; h: number }, host: Box, avoid: Box[], spare: Box[] = []): { left: number; top: number; cost: number } {
   let best = { left: EDGE, top: EDGE, cost: Infinity }
   const steps = (to: number) => [...Array.from({ length: Math.max(1, Math.ceil((to - EDGE) / STEP)) }, (_, i) => EDGE + i * STEP), Math.max(EDGE, to)]
@@ -29,7 +29,7 @@ export function spotFor(w: number, h: number, screen: { w: number; h: number }, 
       const off = Math.max(0, box.right - screen.w) * h + Math.max(0, box.bottom - screen.h) * w
       const far = Math.hypot((box.left + box.right - host.left - host.right) / 2, (box.top + box.bottom - host.top - host.bottom) / 2)
       const hidden = (boxes: Box[]) => boxes.reduce((sum, b) => sum + overlap(box, b), 0)
-      const cost = 1e6 * off + 1e3 * hidden(avoid) + hidden(spare) + far
+      const cost = 1e6 * (off + overlap(box, host)) + 1e3 * hidden(avoid) + hidden(spare) + far
       if (cost < best.cost) best = { left, top, cost }
     }
   return best

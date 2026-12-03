@@ -109,6 +109,8 @@ export class Stage {
   roofs: { tiles: Set<number>; box: { x1: number; y1: number; x2: number; y2: number }; fade: { value: number }; mesh: Mesh }[] = []
   /** The tiles the hero sees, by index; null before the landing. */
   seen: boolean[] | null = null
+  /** The tiles the board marks with the damage the hero would take there. */
+  threat: { tile: Tile; damage: number }[] = []
   /** The battle on screen. */
   shown: Battle | null = null
   camera = aim({ x: 0, y: 0 }, FIT)

@@ -1,8 +1,8 @@
 // The stacks and counts a unit's token shows over its health: burn, chill, numbness, marks, Might, kept armor, a combo, exposure, the next every-Nth.
-import { CADENCE, type Battle, type Unit } from '../core/battle'
+import { CADENCE, isSoldier, type Battle, type Unit } from '../core/battle'
 import { awaiting } from '../core/combat'
 import { has } from '../core/fighters'
-import { slotsAt } from '../core/turn'
+import { incoming, slotsAt } from '../core/turn'
 import { CanvasTexture, Sprite as Billboard, SpriteMaterial } from 'three'
 import { css } from './shapes'
 import { COLOR } from './palette'
@@ -35,11 +35,16 @@ export function intentBadge(battle: Battle, unit: Unit, intent = battle.intents.
   return { text: '➜ move', color: COUNT }
 }
 
+/** The damage the aliens' intents deal the hero next round, or `now`→`then` once a card is played. */
+export const incomingBadge = (now: number, then = now): Badge => ({ text: now === then ? `⚠ ${now}` : `⚠ ${now}→${then}`, color: INTENT, loud: then > 0 })
+
 /** What `unit` has built this battle, as badges, its intent or Block first in `battle`; none for a unit with nothing. */
 export function badges(unit: Unit, battle?: Battle): Badge[] {
   const out: Badge[] = []
   const intent = battle && intentBadge(battle, unit)
   if (intent) out.push(intent)
+  const hit = battle && isSoldier(unit) ? incoming(battle.intents, unit) : 0
+  if (hit > 0) out.push(incomingBadge(hit))
   if (unit.block) out.push({ text: `🛡${unit.block}`, color: CHILL })
   if (unit.burn > 0) out.push({ text: `🔥${unit.burn}`, color: BURN })
   if (unit.frozen) out.push({ text: 'ICE', color: CHILL })

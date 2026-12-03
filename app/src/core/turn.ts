@@ -306,13 +306,33 @@ function retreat(battle: Battle, hero: Unit, tiles: number, events: GameEvent[])
   if (has(hero, 'support')) hero.block = (hero.block ?? 0) + BEACON_BLOCK * path.length
 }
 
-/** Damage the aliens' intents would deal the hero standing on `tile`, before its Block; a power aimed at it counts as PANIC_THREAT. */
-export function threatAt(battle: Battle, hero: Unit, tile: Tile): number {
+/** Calls `then` with the hero standing on `tile` for a moment. */
+function standingOn<T>(hero: Unit, tile: Tile, then: () => T): T {
   const from = { x: hero.x, y: hero.y }
   Object.assign(hero, { x: tile.x, y: tile.y })
-  const threat = intents(battle).reduce((sum, i) => sum + (i.target !== hero.id ? 0 : i.kind === 'attack' ? (i.damage ?? 0) : i.kind === 'ability' ? PANIC_THREAT : 0), 0)
+  const out = then()
   Object.assign(hero, from)
-  return threat
+  return out
+}
+
+/** Damage `intents` deal `hero`, before its Block. */
+export const incoming = (intents: Intent[], hero: Unit) => intents.reduce((sum, i) => sum + (i.target === hero.id && i.kind === 'attack' ? (i.damage ?? 0) : 0), 0)
+
+/** Damage the aliens' intents would deal the hero standing on `tile`, before its Block; a power aimed at it counts as PANIC_THREAT. */
+export function threatAt(battle: Battle, hero: Unit, tile: Tile): number {
+  return standingOn(hero, tile, () => {
+    const all = intents(battle)
+    return incoming(all, hero) + PANIC_THREAT * all.filter((i) => i.target === hero.id && i.kind === 'ability').length
+  })
+}
+
+/** Each tile a card in hand may move the hero to, and its own, with the damage the aliens' intents would deal it there. */
+export function threatMap(battle: Battle): { tile: Tile; damage: number }[] {
+  const hero = heroOf(battle)
+  if (!hero) return []
+  const steps = hero.rooted > 0 ? 0 : Math.max(0, ...battle.pile.hand.map((c) => Math.max(amount(c.id, c.level, 'move'), amount(c.id, c.level, 'retreat'))))
+  const ends: Tile[] = [{ x: hero.x, y: hero.y }, ...(steps > 0 ? paths(battle, hero, steps).filter((p) => p.length > 0).map((p) => p.at(-1)!) : [])]
+  return ends.map((tile) => ({ tile, damage: standingOn(hero, tile, () => incoming(intents(battle), hero)) }))
 }
 export const PANIC_THREAT = 3
 

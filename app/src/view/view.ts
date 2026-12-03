@@ -1,5 +1,8 @@
 // The battle view the UI drives: showing a run's battle, framing it, the intro's shots, and the player's camera.
-import { BLAST_RADIUS, isSoldier, type Battle } from '../core/battle'
+import { BLAST_RADIUS, isSoldier, type Battle, type Tile } from '../core/battle'
+import { awaiting } from '../core/combat'
+import { distance } from '../core/grid'
+import { heroOf, threatMap } from '../core/turn'
 import type { GameEvent } from '../core/combat-event'
 import { srcOf } from '../core/sources'
 import { overlaps, STAGGER } from '../core/pace'
@@ -28,6 +31,16 @@ const WHOLE_MARGIN = PANEL - 20
 const FOCUS = { x: 180, y: 170 }
 const FOCUS_UP = 60
 const EDGE = 50
+/** Picture pixels kept about the fight a turn opens on. */
+const WIDE = { x: 120, y: 120 }
+/** Tiles from the hero within which an alien is part of its turn. */
+const NEAR = 4
+
+/** Screen pixels the hand takes from the bottom of the screen; before it shows, a guess. */
+const handHeight = () => {
+  const hand = document.getElementById('hand')
+  return hand && !hand.hidden ? innerHeight - hand.getBoundingClientRect().top : innerHeight * 0.3
+}
 /** The share of the zoom it would get at which the camera is near enough to leave be. */
 const NEAR_ENOUGH = 0.8
 /** How much closer than the fight is framed the camera comes to it. */
@@ -62,6 +75,8 @@ export interface View {
   preview(of: Preview | null): void
   /** Brings what a lifted card's preview shows, or the aliens an Any card may take, in view above the bottom `panel` pixels of the screen, if it is not; null puts the camera back. */
   focus(on: { preview: Preview } | { ids: number[] } | null, panel?: number): void
+  /** The tiles marked with the damage the hero would take there. */
+  threat(): { tile: Tile; damage: number }[]
   /** The preview shown, and where each ghost of it stands in the window. */
   previewed(): { preview: Preview; ghosts: Ghost[] } | null
 }
@@ -79,6 +94,7 @@ export async function createView(): Promise<View> {
     s.shown = battle
     s.held = 0
     deployTurn = null
+    framedTurn = null
     setHeights(battle.height)
     setRinged(battle.arenaKind === 'skyscraper')
     for (const id of [...s.sprites.keys()]) remove(s, id)
@@ -98,6 +114,21 @@ export async function createView(): Promise<View> {
     return framing([...(battle.phase === 'deploy' && battle.entry ? [battle.entry] : []), ...goals, ...units], yaw, WHOLE_MARGIN)
   }
 
+  /** The hero and the aliens in the fight about it: those engaged, else every one found. */
+  function huddle(battle: Battle): Tile[] {
+    const found = battle.units.filter((u) => u.side === 'alien' && u.revealed && u.hp > 0)
+    const engaged = found.filter((u) => u.engaged)
+    return [...team(battle), ...(engaged.length > 0 ? engaged : found)]
+  }
+
+  /** Where the hero's turn plays out: the tiles a card in hand may move it to, and the aliens that strike it or stand near. */
+  function reach(battle: Battle): Tile[] {
+    const hero = heroOf(battle)
+    if (!hero) return team(battle)
+    const near = battle.units.filter((u) => u.side === 'alien' && u.revealed && u.hp > 0 && (distance(u, hero) <= NEAR || battle.intents.some((i) => i.id === u.id && i.target === hero.id)))
+    return [...team(battle), ...threatMap(battle).map((t) => t.tile), ...near]
+  }
+
   /** The turn the deploy screen is seen at: set by the intro, else a tall screen turns the map to lie down its length. */
   function turnOf(): number {
     const battle = s.shown
@@ -105,10 +136,10 @@ export async function createView(): Promise<View> {
     return innerHeight > innerWidth ? bestTurn([...(battle.entry ? [battle.entry] : []), ...battle.units.filter((u) => u.side === 'alien')], YAW) : YAW
   }
 
-  /** The deploy framing, raised so the landing panel below covers none of it; in battle, what is in play. */
+  /** The deploy framing, raised so the landing panel below covers none of it; in battle, where the hero's turn plays out. */
   function home(yaw = turnOf()): Camera {
     const battle = s.shown!
-    if (battle.phase !== 'deploy') return clamped(inPlay(yaw), team(battle))
+    if (battle.phase !== 'deploy') return clamped(above(reach(battle), yaw, handHeight(), closest()), team(battle))
     const framed = inPlay(yaw)
     const { up } = axes(yaw)
     const lift = -PANEL / 2 / framed.zoom / ACROSS
@@ -126,6 +157,19 @@ export async function createView(): Promise<View> {
     return clamped({ ...c, x: c.x + right.x * aside, z: c.z + right.z * aside })
   }
 
+  /** The camera framing `tiles` above the bottom `panel` screen pixels, `margin` picture pixels about them, zoomed in no closer than `nearest`. */
+  function above(tiles: Tile[], yaw: number, panel: number, nearest: number, margin = FOCUS): Camera {
+    const screen = Math.min(innerWidth / WIDTH, innerHeight / HEIGHT)
+    const at = tiles.map((t) => picture(spot(t.x, t.y), yaw))
+    const span = (v: number[]) => Math.max(...v) - Math.min(...v)
+    const fit = Math.min(innerWidth / screen / (span(at.map((p) => p.x)) + margin.x), (innerHeight - panel) / screen / (span(at.map((p) => p.y)) + margin.y))
+    const zoom = Math.max(FIT, Math.min(nearest, fit))
+    return panned({ ...framing(tiles, yaw), zoom }, 0, -(panel - FOCUS_UP) / 2, zoom * screen)
+  }
+
+  /** The round the camera last opened a turn on. */
+  let framedTurn: number | null = null
+
   /** Where the camera was before a card was lifted. */
   let before: Camera | null = null
 
@@ -139,19 +183,14 @@ export async function createView(): Promise<View> {
       return
     }
     const tiles = 'preview' in on ? tilesOf(battle, on.preview) : battle.units.filter((u) => isSoldier(u) || on.ids.includes(u.id))
-    const yaw = settled(s.camera.yaw)
-    const screen = Math.min(innerWidth / WIDTH, innerHeight / HEIGHT)
-    const at = tiles.map((t) => picture(spot(t.x, t.y), yaw))
-    const span = (v: number[]) => Math.max(...v) - Math.min(...v)
-    const fit = Math.min(innerWidth / screen / (span(at.map((p) => p.x)) + FOCUS.x), (innerHeight - panel) / screen / (span(at.map((p) => p.y)) + FOCUS.y))
-    const zoom = Math.max(FIT, Math.min(closest() * NEARER, fit))
+    const to = above(tiles, settled(s.camera.yaw), panel, closest() * NEARER)
+    const { zoom } = to
     const clear = tiles.every((t) => {
       const p = s.onScreen(spot(t.x, t.y))
       return p.x > EDGE && p.x < innerWidth - EDGE && p.y > EDGE * 2 && p.y < innerHeight - panel - EDGE / 2
     })
     if (clear && s.camera.zoom >= zoom * NEAR_ENOUGH) return
     before ??= s.camera
-    const to = panned({ ...framing(tiles, yaw), zoom }, 0, -(panel - FOCUS_UP) / 2, zoom * screen)
     void s.follow(to, ms, undefined, tiles)
   }
 
@@ -165,6 +204,7 @@ export async function createView(): Promise<View> {
     preview: (of) => foresee(s, of),
     focus,
     previewed: () => previewed(s),
+    threat: () => s.threat,
     turn(yaw) {
       if (yaw !== undefined) deployTurn = yaw
       return turnOf()
@@ -216,6 +256,17 @@ export async function createView(): Promise<View> {
       sync(s, run, battle)
       if (events.some((e) => e.type === 'rocket' || (e.type === 'effect' && e.effect === 'iceWall'))) drawTerrain(s, battle)
       drawFog(s, battle, true)
+      const turn = awaiting(battle) ? battle.round : null
+      if (animate && turn !== null && turn !== framedTurn) {
+        // The turn opens on the hero and the aliens about it, then closes in where the hero acts.
+        const yaw = settled(s.camera.yaw)
+        const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : CAMERA_MS * 2
+        const glide = s.glides + 1
+        void s.follow(clamped(above(huddle(battle), yaw, handHeight(), closest(), WIDE), team(battle)), ms).then(() => {
+          if (s.glides === glide && performance.now() >= s.held) void s.follow(home(yaw), ms)
+        })
+      }
+      framedTurn = turn
       if (!animate) {
         if (battle.phase !== 'deploy') s.look(home(settled(s.camera.yaw)))
         s.labels.clear()

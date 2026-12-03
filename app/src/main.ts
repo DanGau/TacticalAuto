@@ -59,6 +59,8 @@ export interface Debug {
   targets(index: number): { x: number; y: number }[]
   /** Where the unit `id` shows in the window. */
   place(id: number): { x: number; y: number } | null
+  /** The tiles the board marks with the damage the hero would take there. */
+  threat(): ReturnType<View['threat']>
   /** The preview the board shows, and where its ghosts stand in the window. */
   previewed(): ReturnType<View['previewed']>
   /** Plays the deploy screen's intro in full. */
@@ -135,6 +137,7 @@ window.debug = {
   targets: (index) => targetsOf(state.battle!, state.battle!.pile.hand[index]).flatMap((u) => view.placeOf(u.id) ?? []),
   place: (id) => view.placeOf(id),
   previewed: () => view.previewed(),
+  threat: () => view.threat(),
   brief() {
     if (state.battle?.phase === 'deploy') void brief(view, state.battle, missionOrder(state), true)
   },

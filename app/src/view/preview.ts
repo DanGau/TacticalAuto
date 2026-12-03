@@ -3,10 +3,11 @@ import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments
 import { isSoldier, type Battle, type Tile, type Unit } from '../core/battle'
 import type { Forecast, Mark, Note, Preview, Range, Told } from '../core/preview'
 import { knockWay } from '../core/knockback'
+import { incoming } from '../core/turn'
 import { cancelOf, QUANTITIES } from '../core/quantities'
 import { sourceName } from '../core/source-names'
 import { srcOf } from '../core/sources'
-import { AIM, BADGE_UP, BURN, CHILL, COUNT, INTENT, intentBadge, MARK, MIGHT, type Badge } from './badges'
+import { AIM, BADGE_UP, BURN, CHILL, COUNT, INTENT, incomingBadge, intentBadge, MARK, MIGHT, type Badge } from './badges'
 import { axes, DECAL_LIFT, onGridTile, spot } from './camera'
 import { COLOR } from './palette'
 import { empty, Shapes, type Point3 } from './shapes'
@@ -320,10 +321,20 @@ function intents(battle: Battle, unit: Unit, of: Preview): Badge[] {
   return [...(now && turn.now?.kind === 'attack' ? [{ ...now, struck: true }] : []), ...(then && !(turn.now?.kind === 'attack' && turn.then?.kind === 'move') ? [then] : [])]
 }
 
+/** The damage the aliens' intents deal the hero now, and once the play is made. */
+function incomingAfter(battle: Battle, hero: Unit, of: Preview): Badge[] {
+  const then = battle.intents.flatMap((i) => {
+    const turn = of.intents.find((t) => t.id === i.id)
+    return !turn ? [i] : turn.then ? [turn.then] : []
+  })
+  const [a, b] = [incoming(battle.intents, hero), incoming(then, hero)]
+  return a || b ? [incomingBadge(a, b)] : []
+}
+
 /** What a unit's board says while `of` shows: its intent, and if the play touches it, what becomes of it. */
 function tell(battle: Battle, unit: Unit, of: Preview, forecast?: Forecast): Badge[] {
   const dead = forecast?.gone?.how === 'dead'
-  const intent = dead && forecast!.gone!.sure ? [] : intents(battle, unit, of)
+  const intent = dead && forecast!.gone!.sure ? [] : isSoldier(unit) ? incomingAfter(battle, unit, of) : intents(battle, unit, of)
   if (!forecast) return intent
   const { changes, gone, notes } = forecast
   const out: Badge[] = []

@@ -30,7 +30,9 @@ export function collapse(root: HTMLElement, card: DOMRect | undefined, closed: (
   if (!view) return closed()
   const keyframes = card && !calm() ? [{ transform: 'none', opacity: 1 }, { transform: over(view, card), opacity: 0 }] : { opacity: [1, 0] }
   for (const part of view.querySelectorAll<HTMLElement>('.hero, .starter')) part.animate({ opacity: [1, 0] }, { duration: OPEN_MS * 0.4, fill: 'forwards' })
-  view.animate(keyframes, { duration: OPEN_MS * 0.8, easing: 'cubic-bezier(0.5, 0, 0.8, 0.4)', fill: 'forwards' }).onfinish = closed
+  view.animate(keyframes, { duration: OPEN_MS * 0.8, easing: 'cubic-bezier(0.5, 0, 0.8, 0.4)', fill: 'forwards' })
+  // A timer, not the animation's end: a redraw that replaces the view cancels its animation.
+  setTimeout(closed, OPEN_MS * 0.8)
 }
 
 /** Plunges past the hero into the globe, down onto their city, then `landed`; a crossfade under reduced motion. */

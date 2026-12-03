@@ -94,7 +94,7 @@ export function createUi(act: (action: Action) => void, view: View): Ui {
     if (!host.dataset.card || !shown?.battle) return []
     const spots = shown.battle.units.filter((u) => u.revealed).map((u) => view.placeOf(u.id))
     const bodies = [...spots, ...(view.previewed()?.ghosts ?? [])].filter((p) => p !== null).map(({ x, y }) => ({ left: x - BODY, right: x + BODY, top: y - 2 * BODY, bottom: y + BODY }))
-    return [...bodies, ...[...handEl.querySelectorAll('.targets, .hbar')].map((e) => e.getBoundingClientRect())]
+    return [...bodies, ...[...handEl.querySelectorAll('.targets')].map((e) => e.getBoundingClientRect())]
   }, () => !!handEl.querySelector('.tcard.on'))
   const showHand = createHand(handEl, view, act, reread)
   let choosing: Battle | null = null
