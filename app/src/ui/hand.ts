@@ -31,8 +31,9 @@ export function handPanel(run: Run, battle: Battle): string {
       return cardFace(run, card, { attrs: `data-card="${i}"${mine && !why ? '' : ' aria-disabled="true"'}`, line, state: why ? 'inert' : '' })
     })
     .join('')
-  const block = hero?.block ? ` · 🛡 ${hero.block}` : ''
-  return `<div class="hbar"><span class="orb" title="Energy"></span><span class="piles">Draw ${battle.pile.draw.length} · Discard ${battle.pile.discard.length}${battle.pile.exhaust.length ? ` · Exhaust ${battle.pile.exhaust.length}` : ''}${block}</span><span class="say"></span><button class="end" data-end${mine ? '' : ' disabled'}>End Turn</button></div><div class="targets"></div><div class="cards">${cards}</div>`
+  const exhaust = battle.pile.exhaust.length ? `<i title="Exhaust pile">✕${battle.pile.exhaust.length}</i>` : ''
+  const block = hero?.block ? `<span class="block" title="Block">🛡${hero.block}</span>` : ''
+  return `<div class="cue"><span class="say"></span><div class="targets"></div></div><div class="cards">${cards}</div><div class="pile draw" title="Draw pile"><b>${battle.pile.draw.length}</b></div><div class="orb" title="Energy"></div>${block}<button class="end" data-end${mine ? '' : ' disabled'}>End Turn</button><div class="pile discard" title="Discard pile"><b>${battle.pile.discard.length}</b>${exhaust}</div>`
 }
 
 /** The Energy left, and once the card previewed is played. */
@@ -56,33 +57,52 @@ export const targetButtons = (battle: Battle, card: Card, pointed: number | null
     .map((u) => `<button class="target${u.id === pointed ? ' on' : ''}" data-target="${u.id}">${nameOf(u)} ❤${u.hp}${u.armor ? ` ⛨${u.armor}` : ''}</button>`)
     .join('')
 
-/** Screen pixels a card raised to read clears the edge of the screen by, and how far its neighbours part, as a share of a card. */
+/**
+ * The fan's shape, per docs/hand.md: the step between cards as a share of a card, the widest the hand spreads in cards,
+ * the most a card turns and the turn the whole fan spans in degrees, the share of a card below the screen's edge,
+ * how far a raised card's neighbours part as a share of a card (halving with each card further), and the gap in pixels
+ * a raised card keeps from the screen's edge.
+ */
+const STEP = 0.9
+const SPREAD = 7
+const TILT = 4
+const ARC = 26
+const SINK = 0.2
+const PART = 0.4
 const EDGE = 4
-const PART = 0.3
 
 /**
- * Lays the cards in `cards` out as a fan held at the bottom of the screen. The card at `focus`, raised to read,
- * straightens and grows by the `--grow` its style sets, kept on the screen; its neighbours part.
+ * Lays the cards in `cards` out as a fan along an arc at the bottom of the screen, sunk below its edge. The card at
+ * `focus`, raised to read, rises whole onto the screen, straightens and grows by the `--grow` its style sets; its
+ * neighbours part.
  */
 export function fan(cards: HTMLElement, focus: number | null): void {
   const all = [...cards.querySelectorAll<HTMLElement>('[data-card]')]
   if (all.length === 0) return
-  const [n, w, room] = [all.length, all[0].offsetWidth, cards.clientWidth]
+  const [n, w, h] = [all.length, all[0].offsetWidth, all[0].offsetHeight]
+  const screen = cards.parentElement!.clientWidth
   const grow = Number(getComputedStyle(cards).getPropertyValue('--grow')) || 1
-  const step = n > 1 ? Math.min(w * 1.04, (room - w) / (n - 1)) : 0
-  const tilt = Math.min(4, 20 / n)
+  const tilt = n > 1 ? Math.min(TILT, ARC / (n - 1)) : 0
+  // The outer cards' top corners lean out past their feet.
+  const lean = h * (1 - SINK) * Math.sin((tilt * (n - 1) * Math.PI) / 360)
+  const room = Math.min(cards.clientWidth - 2 * lean, SPREAD * w)
+  const step = n > 1 ? Math.min(STEP * w, (room - w) / (n - 1)) : 0
+  // Cards sit tangent to a circle: the drop matches the turn.
+  const radius = step / ((tilt * Math.PI) / 180 || 1)
   all.forEach((card, i) => {
     const k = i - (n - 1) / 2
     const raised = i === focus
-    const part = focus === null || raised ? 0 : Math.sign(i - focus) * w * PART
-    const reach = (room - w * (raised ? grow : 1.2)) / 2 - EDGE
+    const d = focus === null ? 0 : i - focus
+    const part = d === 0 ? 0 : (Math.sign(d) * w * PART) / Math.abs(d)
+    const reach = raised ? (screen - w * grow) / 2 - EDGE : (cards.clientWidth - w) / 2 - lean
     const x = Math.max(-reach, Math.min(reach, k * step + part))
-    // A card just dealt takes its place at once, not sliding out from the middle.
+    const angle = (k * tilt * Math.PI) / 180
+    // A card with no place yet takes its place at once.
     const fresh = !card.style.getPropertyValue('--x')
     if (fresh) card.style.transition = 'none'
     card.classList.toggle('raised', raised)
     card.style.setProperty('--x', `${x}px`)
-    card.style.setProperty('--y', raised ? '-6px' : `${(k * k * 6) / n}px`)
+    card.style.setProperty('--y', raised ? `${-EDGE}px` : `${SINK * h + radius * (1 - Math.cos(angle))}px`)
     card.style.setProperty('--r', raised ? '0deg' : `${k * tilt}deg`)
     card.style.setProperty('--s', raised ? String(grow) : '1')
     if (!fresh) return

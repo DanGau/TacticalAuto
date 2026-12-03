@@ -13,8 +13,10 @@ import { blocked, fan, handPanel, hint, orb, targetButtons } from './hand'
 
 /** Pixels a mouse moves before a press on a card drags it. */
 const DRAG_PX = 6
-/** How long a card played takes to leave the hand. */
+/** How long a card played takes to leave the hand, and a card discarded to reach its pile. */
 const FLY_MS = 260
+/** How long after the one before it a card drawn or discarded sets off. */
+const DEAL_MS = 50
 
 /** A press on a card: where and when, and whether it has dragged the card out. */
 interface Press {
@@ -41,6 +43,9 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
   /** Whether the click that ends a drag is still to come. */
   let dragged = false
   let html = ''
+  /** The hand as last drawn, and the card last played. */
+  let drawn: Card[] = []
+  let played: Card | null = null
   /** The preview shown, worked out once for a card and target. */
   let showing: { card: Card; target: number | null; of: Preview | null } | null = null
 
@@ -113,6 +118,7 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
     if (any(card) && pointed === null) return
     const action: Action = { type: 'play', index: indexOf(card), target: any(card) ? pointed : null }
     flyOff(card)
+    played = card
     hovered = lifted = pointed = null
     peek = null
     show()
@@ -165,18 +171,74 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
     putDown()
   })
 
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+  const zoom = () => Number(getComputedStyle(el).zoom) || 1
+
+  /** A copy of `button` fixed where it is on the screen, over everything, playing `frames`, then gone. */
+  function ghost(button: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions): void {
+    const z = zoom()
+    const r = button.getBoundingClientRect()
+    const copy = button.cloneNode(true) as HTMLElement
+    copy.classList.remove('on', 'dragged', 'raised')
+    copy.removeAttribute('data-card')
+    Object.assign(copy.style, { position: 'fixed', left: `${r.left / z}px`, top: `${r.top / z}px`, width: `${r.width / z}px`, height: `${r.height / z}px`, margin: '0', transform: 'none', translate: 'none', zIndex: '60', pointerEvents: 'none' })
+    document.body.append(copy)
+    copy.animate(frames, { fill: 'backwards', ...options }).onfinish = () => copy.remove()
+  }
+
   /** Shows the card played leaving the hand for the board. */
   function flyOff(card: Card): void {
     const button = el.querySelector<HTMLElement>(`[data-card="${indexOf(card)}"]`)
-    if (!button || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const zoom = Number(getComputedStyle(el).zoom) || 1
+    if (!button || still()) return
+    ghost(button, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-70px) scale(0.8)', opacity: 0 }], { duration: FLY_MS, easing: 'cubic-bezier(0.4, 0, 1, 1)' })
+  }
+
+  /** Redraws the hand as `next`: a card still in it slides from where it was, one drawn flies in from the draw pile, one discarded flies to the discard pile. */
+  function redraw(next: Card[]): void {
+    const was = new Map<Card, string>()
+    let gone = 0
+    for (const button of el.querySelectorAll<HTMLElement>('[data-card]')) {
+      const card = drawn[Number(button.dataset.card)]
+      if (next.includes(card)) was.set(card, button.style.cssText)
+      else if (card !== played && !still()) toPile(button, gone++)
+    }
+    played = null
+    el.innerHTML = html
+    const deal = !still() && el.querySelector('.cards')
+    let dealt = 0
+    for (const button of el.querySelectorAll<HTMLElement>('[data-card]')) {
+      const card = next[Number(button.dataset.card)]
+      const style = was.get(card)
+      if (style !== undefined) button.style.cssText = style
+      else if (deal) fromPile(button, dealt++)
+    }
+    drawn = [...next]
+  }
+
+  function toPile(button: HTMLElement, order: number): void {
+    const pile = el.querySelector('.discard')?.getBoundingClientRect()
+    if (!pile) return
     const r = button.getBoundingClientRect()
-    const ghost = button.cloneNode(true) as HTMLElement
-    ghost.classList.remove('on', 'dragged')
-    ghost.removeAttribute('data-card')
-    Object.assign(ghost.style, { position: 'fixed', left: `${r.left / zoom}px`, top: `${r.top / zoom}px`, width: `${r.width / zoom}px`, height: `${r.height / zoom}px`, margin: '0', transform: 'none', translate: 'none', zIndex: '60', pointerEvents: 'none' })
-    document.body.append(ghost)
-    ghost.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-70px) scale(0.8)', opacity: 0 }], { duration: FLY_MS, easing: 'cubic-bezier(0.4, 0, 1, 1)' }).onfinish = () => ghost.remove()
+    const [dx, dy] = [(pile.left + pile.width / 2 - (r.left + r.width / 2)) / zoom(), (pile.top + pile.height / 2 - (r.top + r.height / 2)) / zoom()]
+    ghost(button, [{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px, ${dy}px) rotate(20deg) scale(0.3)`, opacity: 0.4 }], { duration: FLY_MS, delay: order * DEAL_MS, easing: 'cubic-bezier(0.5, 0, 0.75, 0)' })
+  }
+
+  /** Puts `button` on the draw pile, to fly to its place in the hand once the fan sets it. */
+  function fromPile(button: HTMLElement, order: number): void {
+    const pile = el.querySelector('.draw')!.getBoundingClientRect()
+    const cards = el.querySelector('.cards')!.getBoundingClientRect()
+    const z = zoom()
+    const dx = (pile.left + pile.width / 2 - (cards.left + cards.width / 2)) / z
+    const dy = (pile.top + pile.height - cards.bottom) / z
+    button.style.transition = 'none'
+    button.style.setProperty('--x', `${dx}px`)
+    button.style.setProperty('--y', `${dy}px`)
+    button.style.setProperty('--r', '-30deg')
+    button.style.setProperty('--s', '0.3')
+    void button.offsetWidth
+    button.style.removeProperty('transition')
+    button.style.transitionDelay = `${order * DEAL_MS}ms`
+    setTimeout(() => button.style.removeProperty('transition-delay'), order * DEAL_MS + FLY_MS)
   }
 
   const peekAt = (target: EventTarget | null) => {
@@ -198,7 +260,9 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
     peek = null
     show()
   })
+  // Only the keyboard's focus raises a card; a tap's would keep it raised over its neighbours.
   el.addEventListener('focusin', (e) => {
+    if (!(e.target as Element).matches(':focus-visible')) return
     peek = peekAt(e.target)
     show()
   })
@@ -227,9 +291,8 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
       lift(press.card)
     }
     const button = el.querySelector<HTMLElement>(`[data-card="${indexOf(press.card)}"]`)
-    const zoom = Number(getComputedStyle(el).zoom) || 1
     button?.classList.add('dragged')
-    button?.style.setProperty('translate', `${(e.clientX - press.x) / zoom}px ${(e.clientY - press.y) / zoom}px`)
+    button?.style.setProperty('translate', `${(e.clientX - press.x) / zoom()}px ${(e.clientY - press.y) / zoom()}px`)
     if (!any(press.card)) return
     pointed = offBoard(e) ? null : targetable(press.card, view.unitAt(e.clientX, e.clientY))
     show()
@@ -269,7 +332,10 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
     if (battle) {
       const next = handPanel(run, battle)
       // Rewriting a hand unchanged would drop the card out from under the finger on it.
-      if (next !== html || !el.firstChild) el.innerHTML = html = next
+      if (next !== html || !el.firstChild) {
+        html = next
+        redraw(battle.pile.hand)
+      }
     }
     show()
   }

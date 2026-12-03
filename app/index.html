@@ -28,28 +28,36 @@
       #panel { position: fixed; inset: 0; zoom: calc(var(--ui, 1) * var(--shrink, 1)); overflow-x: hidden; overflow-y: auto; box-sizing: border-box; padding: 14px max(24px, calc(50% - 600px)) 18px; background: #171d29; }
       #panel[hidden], #drop[hidden] { display: none; }
       #hand[hidden] { display: none; }
-      #hand { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: min(900px, calc(100vw / var(--ui, 1))); box-sizing: border-box; padding: 6px 8px 8px; background: linear-gradient(#171d2900, #171d29f0 30%); z-index: 3; }
-      #hand .hbar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-      #hand .orb { display: grid; place-items: center; min-width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe08f, #e09a1a); color: #10141c; font-weight: 800; font-size: 16px; box-shadow: 0 0 12px #ffd16688; }
-      #hand .piles { color: #c9d3e2; font-size: 13px; }
-      #hand .say { flex: 1; color: #ffd166; font-size: 13px; text-align: center; }
-      #hand .end { padding: 10px 16px; font-weight: bold; font-size: 16px; color: #10141c; background: #6fe08c; border: 0; border-radius: 8px; cursor: pointer; }
-      #hand .end:disabled { opacity: 0.4; cursor: default; }
+      /* No panel: the cards, piles, Energy and End Turn float over the board. The box spans the height a raised card reaches. */
+      #hand { --side: 104px; --pile: 46px; --cw: 132px; --ch: 184px; --grow: 1.3; position: absolute; left: 0; bottom: 0; width: calc(100vw / var(--ui, 1)); height: calc(var(--ch) * var(--grow) + 8px); pointer-events: none; z-index: 3; }
+      #hand > * { pointer-events: auto; }
+      #hand .cue { position: absolute; bottom: calc(100% + 6px); left: 50%; translate: -50%; display: flex; flex-direction: column; align-items: center; gap: 6px; width: max-content; max-width: calc(100% - 16px); pointer-events: none; }
+      #hand .say { color: #ffd166; font-size: 14px; font-weight: 600; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
+      #hand .say:empty { display: none; }
+      #hand .targets { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; pointer-events: auto; }
       #hand .targets:empty { display: none; }
+      #hand .target { padding: 8px 12px; min-height: 44px; border: 2px solid #ff5a5a; border-radius: 8px; background: #2a1518; color: #ffd0d0; font-weight: bold; cursor: pointer; }
       #hand .target.on { background: #ff5a5a; color: #10141c; }
-      #hand .tcard { touch-action: none; }
-      #hand .tcard.dragged { z-index: 1; opacity: 0.5; pointer-events: none; transition: none; }
-      #hand .targets { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 6px; }
-      #hand .target { padding: 8px 12px; border: 2px solid #ff5a5a; border-radius: 8px; background: #2a1518; color: #ffd0d0; font-weight: bold; cursor: pointer; }
-      #hand .cards { --cw: 132px; --ch: 184px; --grow: 1.3; position: relative; height: calc(var(--ch) + 14px); }
-      #hand .cards .tcard { position: absolute; bottom: 10px; left: 50%; width: var(--cw); height: var(--ch); margin-left: calc(var(--cw) / -2); aspect-ratio: auto; transform: translate(var(--x, 0), var(--y, 0)) rotate(var(--r, 0)) scale(var(--s, 1)); transform-origin: 50% 100%; transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.2s, opacity 0.2s; }
-      #hand .cards .tcard.raised { z-index: 5; filter: none; }
+      #hand .pile { position: absolute; bottom: 10px; display: grid; place-items: center; width: var(--pile); height: calc(var(--pile) * 1.4); border-radius: 6px; background: repeating-linear-gradient(45deg, #ffffff0a 0 4px, #0000 4px 8px), linear-gradient(160deg, #3a4a66, #161d2b); box-shadow: inset 0 0 0 1.5px #8f98ab, inset 0 0 0 3.5px #0b0e15, 3px -3px 0 -1px #222b3b, 3px -3px 0 0 #8f98ab66, 0 3px 8px #000a; }
+      #hand .draw { left: calc((var(--side) - var(--pile)) / 2); }
+      #hand .discard { right: calc((var(--side) - var(--pile)) / 2); filter: saturate(0.6); }
+      #hand .pile b { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; box-sizing: border-box; border-radius: 11px; background: #0b0e15; box-shadow: 0 0 0 1.5px #8f98ab; color: #e6ecf5; font-size: 13px; }
+      #hand .pile i { position: absolute; top: -9px; right: -9px; padding: 1px 5px; border-radius: 9px; background: #3a1520; box-shadow: 0 0 0 1.5px #ff6b6b; color: #ffb0b0; font: 600 11px/1.4 sans-serif; }
+      #hand .orb { position: absolute; left: calc((var(--side) - 62px) / 2); bottom: calc(var(--pile) * 1.4 + 22px); display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe08f, #e09a1a); box-shadow: 0 0 0 2px #0b0e15, 0 0 0 3.5px #ffd166, 0 0 16px #ffd16688; color: #10141c; font-weight: 800; font-size: 15px; white-space: nowrap; }
+      #hand .block { position: absolute; left: calc((var(--side) - 62px) / 2 + 44px); bottom: calc(var(--pile) * 1.4 + 70px); padding: 2px 6px; border-radius: 10px; background: #12324a; box-shadow: 0 0 0 1.5px #6fb6ff; color: #cfe6ff; font-weight: 700; font-size: 13px; }
+      #hand .end { position: absolute; right: 8px; bottom: calc(var(--pile) * 1.4 + 22px); width: calc(var(--side) - 16px); min-height: 44px; padding: 6px 4px; font-weight: bold; font-size: 16px; line-height: 1.1; color: #10141c; background: linear-gradient(#8ff0a6, #4cc46c); border: 0; border-radius: 10px; box-shadow: 0 0 0 2px #0b0e15, 0 0 0 3.5px #6fe08c88, 0 3px 8px #000a; cursor: pointer; }
+      #hand .end:disabled { opacity: 0.4; cursor: default; }
+      #hand .cards { position: absolute; left: calc(var(--side) + 6px); right: calc(var(--side) + 6px); bottom: 0; height: 0; pointer-events: none; }
+      #hand .tcard { touch-action: none; pointer-events: auto; }
+      #hand .tcard.dragged { z-index: 6; opacity: 0.5; pointer-events: none; transition: none; }
+      #hand .cards .tcard { position: absolute; bottom: 0; left: 50%; width: var(--cw); height: var(--ch); margin-left: calc(var(--cw) / -2); aspect-ratio: auto; transform: translate(var(--x, 0), var(--y, 0)) rotate(var(--r, 0)) scale(var(--s, 1)); transform-origin: 50% 100%; transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.2s, opacity 0.2s; }
+      #hand .cards .tcard.raised { z-index: 5; filter: none; transition-duration: 0.14s; }
       #hand .cards .tcard[aria-disabled] { cursor: default; }
-      #hand .cards .tcard.inert:not(.raised) { opacity: 0.6; filter: grayscale(0.7); }
+      #hand .cards .tcard.inert:not(.raised) { filter: grayscale(0.7) brightness(0.6); }
       #hand .cards .tcard.inert.raised .text { opacity: 0.8; }
       @media (prefers-reduced-motion: reduce) { #hand .cards .tcard { transition: none; } }
-      @media (max-width: 600px) { #hand .cards { --cw: 118px; --ch: 168px; --grow: 1.6; } #hand .cards .tcard .text { padding: 3px; font-size: 11cqi; } #hand .cards .tcard .art { height: 26cqi; } #hand .orb { min-width: 44px; height: 44px; font-size: 13px; } #hand .piles { font-size: 11px; } }
-      @media (orientation: landscape) and (max-height: 500px) { #hand .cards { --cw: 112px; --ch: 124px; --grow: 1.4; } #hand .cards .tcard .art { height: 16cqi; } #hand .cards .tcard .art .ricon { width: 14cqi; height: 14cqi; } #hand .cards .tcard .name { min-height: 2.2em; } #hand .cards .tcard .text { padding: 2px 3px; } #hand .orb { min-width: 38px; height: 38px; } #hand .end { padding: 6px 10px; } }
+      @media (max-width: 600px) { #hand { --side: 64px; --pile: 38px; --cw: 118px; --ch: 168px; --grow: 1.6; } #hand .cards .tcard .text { padding: 3px; font-size: 11cqi; } #hand .cards .tcard .art { height: 26cqi; } #hand .orb { width: 54px; height: 54px; left: 5px; font-size: 14px; } #hand .block { left: 44px; } #hand .end { right: 4px; width: 56px; font-size: 14px; } }
+      @media (orientation: landscape) and (max-height: 500px) { #hand { --side: 76px; --pile: 34px; --cw: 112px; --ch: 124px; --grow: 1.4; } #hand .cards .tcard .art { height: 16cqi; } #hand .cards .tcard .art .ricon { width: 14cqi; height: 14cqi; } #hand .cards .tcard .name { min-height: 2.2em; } #hand .cards .tcard .text { padding: 2px 3px; } #hand .orb { width: 48px; height: 48px; left: 14px; bottom: calc(var(--pile) * 1.4 + 16px); font-size: 13px; } #hand .block { left: 52px; bottom: calc(var(--pile) * 1.4 + 52px); } #hand .end { width: 64px; right: 6px; bottom: calc(var(--pile) * 1.4 + 16px); font-size: 14px; } }
       /* The briefing as a film: bars across the top and bottom, a muted grade, and the edges sunk into dark. */
       body::before, body::after { content: ''; position: fixed; left: 0; right: 0; z-index: 4; height: 0; background: #000; transition: height 0.9s ease-in-out; pointer-events: none; }
       body::before { top: 0; }
@@ -129,7 +137,8 @@
       .threat i.landed { background: #ffd84d; transition: width 0.6s 0.6s; }
       #fullscreen { position: absolute; bottom: 12px; left: 12px; z-index: 10; padding: 6px 10px; font-size: 18px; }
       /* Clear of the hand's cards. */
-      @media (max-width: 960px) { body:has(#hand:not([hidden])) #fullscreen { bottom: auto; top: 36px; } }
+      body:has(#hand:not([hidden])) #fullscreen { bottom: auto; top: 36px; }
+      body:has(#hand:not([hidden])) #log { bottom: auto; top: 36px; }
       :fullscreen #fullscreen { display: none; }
       /* Installed, the game opens full screen already. */
       @media (display-mode: fullscreen), (display-mode: standalone) { #fullscreen { display: none; } }
