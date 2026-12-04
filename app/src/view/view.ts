@@ -14,7 +14,7 @@ import { installControls } from './controls'
 import { callout, chest, effectCallout, shotCallout, sourceCallout, tagText } from './effects'
 import { drawFog, drawMarks, drawSpots } from './marks'
 import { COLOR, SOURCE } from './palette'
-import { play, team } from './play'
+import { heroics, lessMotion, play, team } from './play'
 import { ACROSS, TILE_H, TILE_W, YAW } from './space'
 import { remove, sync } from './sprites'
 import { CAMERA_MS, Stage } from './stage'
@@ -75,6 +75,8 @@ export interface View {
   preview(of: Preview | null): void
   /** Brings what a lifted card's preview shows, or the aliens an Any card may take and the tiles a card may move the hero to, in view above the bottom `panel` pixels of the screen, if it is not; null puts the camera back. */
   focus(on: { preview: Preview } | { ids: number[]; tiles?: Tile[] } | null, panel?: number): void
+  /** Where each tile the camera last brought in view for a card shows in the window, and how wide a tile shows. */
+  focused(): { at: Tile[]; tile: number }
   /** Lights the tiles a card may move the hero to, ringing the one chosen; none for an empty list. */
   spots(tiles: Tile[], on: Tile | null): void
   /** Of `among`, the tile drawn nearest a point of the window, within reach of it. */
@@ -178,17 +180,21 @@ export async function createView(): Promise<View> {
 
   /** Where the camera was before a card was lifted. */
   let before: Camera | null = null
+  /** The tiles the camera last brought in view for a card. */
+  let focused: Tile[] = []
 
   function focus(on: { preview: Preview } | { ids: number[]; tiles?: Tile[] } | null, panel = 0): void {
     const battle = s.shown
     if (!battle || performance.now() < s.held) return
-    const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : CAMERA_MS
+    const ms = lessMotion() ? 1 : CAMERA_MS
     if (!on) {
       if (before) void s.follow(before, ms, undefined, team(battle))
       before = null
+      focused = []
       return
     }
     const tiles = 'preview' in on ? tilesOf(battle, on.preview) : [...battle.units.filter((u) => isSoldier(u) || on.ids.includes(u.id)), ...(on.tiles ?? [])]
+    focused = tiles
     const to = above(tiles, settled(s.camera.yaw), panel, closest() * NEARER)
     const { zoom } = to
     const clear = tiles.every((t) => {
@@ -198,6 +204,18 @@ export async function createView(): Promise<View> {
     if (clear && s.camera.zoom >= zoom * NEAR_ENOUGH) return
     before ??= s.camera
     void s.follow(to, ms, undefined, tiles)
+  }
+
+  // The action is framed above the hand.
+  s.frame = (points, yaw) => clamped(above(points, yaw, handHeight(), closest()), points)
+
+  /** Once the hero's play has played out, eases back to where the turn plays out, unless the player holds the camera or has picked up another card. */
+  function back(battle: Battle, events: GameEvent[], playing: Promise<void>): void {
+    if (!heroics(battle, events)) return
+    void playing.then(() => {
+      if (s.shown !== battle || !awaiting(battle) || before || performance.now() < s.held) return
+      void s.follow(home(settled(s.camera.yaw)), lessMotion() ? 1 : CAMERA_MS * 2)
+    })
   }
 
   const keys = installControls(s, home, (yaw) => s.shown?.phase === 'deploy' && (deployTurn = yaw))
@@ -210,6 +228,7 @@ export async function createView(): Promise<View> {
     preview: (of) => foresee(s, of),
     focus,
     previewed: () => previewed(s),
+    focused: () => ({ at: focused.map((t) => s.onScreen(spot(t.x, t.y))), tile: TILE_W * s.scale() }),
     aims: () => s.aimed,
     spots: (tiles, on) => drawSpots(s, tiles, on),
     tileAt(x, y, among) {
@@ -264,12 +283,15 @@ export async function createView(): Promise<View> {
         // An attack lets the next start a stagger later, so a side's attacks land one after another; the beat after them settles the picture.
         const playing = play(s, battle, events)
         attacks = Promise.all([attacks, playing]).then(() => {})
+        back(battle, events, attacks)
         await Promise.race([playing, s.tween(STAGGER, () => {})])
         return
       }
       if (animate) {
         await attacks
-        await play(s, battle, events)
+        const playing = play(s, battle, events)
+        back(battle, events, playing)
+        await playing
       }
       sync(s, run, battle)
       if (events.some((e) => e.type === 'rocket' || (e.type === 'effect' && e.effect === 'iceWall'))) drawTerrain(s, battle)
@@ -278,7 +300,7 @@ export async function createView(): Promise<View> {
       if (animate && turn !== null && turn !== framedTurn) {
         // The turn opens on the hero and the aliens about it, then closes in where the hero acts.
         const yaw = settled(s.camera.yaw)
-        const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : CAMERA_MS * 2
+        const ms = lessMotion() ? 1 : CAMERA_MS * 2
         const glide = s.glides + 1
         void s.follow(clamped(above(huddle(battle), yaw, handHeight(), closest(), WIDE), team(battle)), ms).then(() => {
           if (s.glides === glide && performance.now() >= s.held) void s.follow(home(yaw), ms)

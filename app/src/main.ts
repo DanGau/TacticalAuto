@@ -65,6 +65,8 @@ export interface Debug {
   spots(): { x: number; y: number }[]
   /** The preview the board shows, and where its ghosts stand in the window. */
   previewed(): ReturnType<View['previewed']>
+  /** Where the tiles framed for the card picked up show in the window, and how wide a tile shows. */
+  focused(): ReturnType<View['focused']>
   /** Plays the deploy screen's intro in full. */
   brief(): void
 }
@@ -139,6 +141,7 @@ window.debug = {
   targets: (index) => targetsOf(state.battle!, state.battle!.pile.hand[index]).flatMap((u) => view.placeOf(u.id) ?? []),
   place: (id) => view.placeOf(id),
   previewed: () => view.previewed(),
+  focused: () => view.focused(),
   aims: () => view.aims(),
   spots: () => view.spotted(),
   brief() {

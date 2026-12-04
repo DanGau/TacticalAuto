@@ -127,6 +127,8 @@ export class Stage {
   glides = 0
   /** Until when, by `performance.now`, glides that follow the action leave the camera alone: the player is moving it. */
   held = 0
+  /** The camera that frames `points` at turn `yaw` as the action plays. */
+  frame = (points: Tile[], yaw: number): Camera => clamped(framing(points, yaw), points)
 
   /** Each rendered frame's work for a tween under way, given the milliseconds since the last frame. */
   readonly ticks = new Set<(ms: number) => void>()
@@ -235,7 +237,7 @@ export class Stage {
     const from = this.camera
     const following = Array.isArray(points)
     if (following && performance.now() < this.held) return this.tween(ms, () => {})
-    const to = following ? clamped(framing(points, settled(this.camera.yaw)), points) : clamped(points, keep)
+    const to = following ? this.frame(points, settled(this.camera.yaw)) : clamped(points, keep)
     const mine = ++this.glides
     return this.tween(ms, (t) => {
       if (mine !== this.glides || (following && performance.now() < this.held)) return

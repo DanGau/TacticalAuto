@@ -17,6 +17,8 @@ const DRAG_PX = 6
 const FLY_MS = 260
 /** How long after the one before it a card drawn or discarded sets off. */
 const DEAL_MS = 50
+/** How long the mouse rests on a card before the board frames it. */
+const HOVER_MS = 220
 
 /** A press on a card: where and when, and whether it has dragged the card out. */
 interface Press {
@@ -113,12 +115,25 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
     }
     lifted = card
     show()
+    clearTimeout(dwell)
     // The board stays still under a drag.
-    if (press) return
-    const of = showing?.of
+    if (!press) frame(card)
+  }
+
+  /** Brings what `card` reaches into view above the hand: its preview, else the aliens it may take and the tiles it may move the hero to; null puts the camera back. */
+  function frame(card: Card | null): void {
+    const of = card && showing?.card === card ? showing.of : null
     const tiles = card && travels(card) ? ends(card) : []
     const ids = card ? (tiles.length > 0 ? battle!.units.filter((u) => u.side === 'alien' && u.engaged && u.revealed && u.hp > 0) : targetsOf(battle!, card)).map((u) => u.id) : []
     view.focus(!card ? null : of && tiles.length === 0 ? { preview: of } : { ids, tiles }, innerHeight - el.getBoundingClientRect().top)
+  }
+
+  /** A card hovered is framed once the mouse rests on it, so a sweep across the hand leaves the board still. */
+  let dwell = 0
+  function rest(): void {
+    clearTimeout(dwell)
+    if (lifted || !live()) return
+    dwell = window.setTimeout(() => !lifted && !press && live() && frame(hovered), HOVER_MS)
   }
 
   /** Puts the card down; the mouse still over it shows it again only once it moves. */
@@ -276,12 +291,14 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
     const card = cardAt(e.target)
     const at = peekAt(e.target)
     if (card === hovered && at === peek) return
+    if (card !== hovered) rest()
     hovered = card
     peek = at
     show()
   })
   el.addEventListener('pointerleave', () => {
     if ((!hovered && peek === null) || press) return
+    if (hovered) rest()
     hovered = null
     peek = null
     show()

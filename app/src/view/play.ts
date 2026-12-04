@@ -1,6 +1,6 @@
 // Plays a beat's events on screen, in order: walks, sightings, shots, and what each did.
 import type { Object3D } from 'three'
-import { type Battle, type Tile } from '../core/battle'
+import { isSoldier, type Battle, type Tile } from '../core/battle'
 import type { GameEvent } from '../core/combat-event'
 import { instant, PACE, strolls, tilePace, walkMs } from '../core/pace'
 import { attackOf } from './attacks'
@@ -33,6 +33,15 @@ const TRIGGERS = {
 /** How high a stack's callout floats over a hit's. */
 const STACK_LIFT = 26
 
+
+/** Whether the player asks for less motion: the camera then cuts where it must and frames no attack. */
+export const lessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** Whether `events` are the hero's play: it strikes or moves. */
+export function heroics(battle: Battle, events: GameEvent[]): boolean {
+  const hero = battle.units.find(isSoldier)
+  return !!hero && events.some((e) => (e.type === 'shot' || e.type === 'move' || e.type === 'rocket') && e.id === hero.id)
+}
 
 /** Where the hero stands: the camera keeps to it, and never leaves it for action elsewhere. */
 export const team = (battle: Battle): Tile[] => battle.units.filter((u) => u.side === 'human' && !u.civilian)
@@ -98,6 +107,7 @@ function glide(s: Stage, glow: { node: Object3D; tile: Tile }, path: Tile[], ms:
 export async function play(s: Stage, battle: Battle, events: GameEvent[]): Promise<void> {
   const { sprites, glows } = s
   let i = 0
+  const heroic = heroics(battle, events)
   /** What `id` shows now: as the battle has it, but its health as last drawn while a shot later in the beat has yet to land on it. */
   const shown = (id: number): ReturnType<typeof vitals> => {
     const now = vitals(battle, id)
@@ -119,9 +129,10 @@ export async function play(s: Stage, battle: Battle, events: GameEvent[]): Promi
       const ms = walkMs([...paths].map(([id, path]) => ({ path, pace: pace(id), leaps: group.reduce((sum, m) => sum + (m.type === 'move' && m.id === id ? (m.leaps ?? 0) : 0), 0) })))
       const walks = [...paths].map(([id, path]) => (sprites.has(id) ? walk(s, sprites.get(id)!, path, ms, leapers.has(id) ? (battle.units.find((u) => u.id === id)?.stats.strength ?? 2) : undefined) : glide(s, glows.get(id)!, path, ms)))
       for (const m of group) if (m.type === 'move' && m.with && sprites.has(m.id)) float(s, sourceCallout(s, m.src, sprites.get(m.id)!))
-      // The camera takes in where each jump leaves from as well as where it lands, rather than chasing the jumper.
+      // The camera takes in where each jump leaves from as well as where it lands, rather than chasing the jumper; on the hero's play, where each alien it drives ends.
       const takeoffs = [...leapers].flatMap((id) => (sprites.has(id) ? [sprites.get(id)!.tile] : []))
-      await Promise.all([s.follow([...team(battle), ...takeoffs], Math.max(ms, CAMERA_MS)), ...walks])
+      const driven = heroic ? [...paths].flatMap(([id, path]) => (sprites.has(id) ? [path.at(-1)!] : [])) : []
+      await Promise.all([s.follow([...team(battle), ...takeoffs, ...driven], Math.max(ms, CAMERA_MS)), ...walks])
       // The fog lifts where the hero arrived, before any alien it uncovered appears.
       drawFog(s, battle)
       await play(s, battle, group.filter((m) => m.type !== 'move'))
@@ -143,6 +154,8 @@ export async function play(s: Stage, battle: Battle, events: GameEvent[]): Promi
       const now = shown(e.target)
       const after: typeof now = e.after ? [e.after.hp, e.after.armor, e.after.temp, now[3]] : now
       const ground = { x: to.at.x, y: to.at.y }
+      // Each attack is framed as it lands: who strikes, whom, and the hero.
+      if (!lessMotion()) void s.follow([...team(battle), from.tile, to.tile], CAMERA_MS)
       await drawing(s, (fx) => playShot(s, fx, from, to, e, after, attackOf(shooter)))
       if (e.with.includes('cadence')) void drawing(s, (fx) => shockwave(s, fx, ground, 0, COLOR.crit))
       // Crumbling ruins have already broken in the battle; show it as the hit lands.

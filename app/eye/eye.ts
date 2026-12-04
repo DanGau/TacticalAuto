@@ -302,6 +302,23 @@ const commands: Record<string, Command> = {
       if (await page.evaluate(() => !document.getElementById('defs')!.hidden)) throw new Error(`${size}: ${selector} #${i} keeps its definitions up`)
     }
   },
+  /** framed <px>: fails unless every tile framed for the card picked up shows on screen, clear of the hand and the definitions, and a tile shows at least `px` wide. */
+  async framed(page, px) {
+    const fault = await page.evaluate((px) => {
+      const { at, tile } = debug.focused()
+      if (at.length === 0) return 'frames nothing'
+      if (tile < px) return `a tile shows ${Math.round(tile)}px wide, under ${px}`
+      const hand = document.getElementById('hand')!.querySelector('.cards')?.getBoundingClientRect().top ?? innerHeight
+      const defs = document.getElementById('defs')!
+      const panel = defs.hidden ? null : defs.getBoundingClientRect()
+      const off = at.find((p) => p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > hand)
+      if (off) return `a tile shows off screen or under the hand at ${Math.round(off.x)},${Math.round(off.y)} (hand at ${Math.round(hand)})`
+      const under = panel && at.find((p) => p.x > panel.left && p.x < panel.right && p.y > panel.top && p.y < panel.bottom)
+      if (under) return `a tile shows under the definitions at ${Math.round(under.x)},${Math.round(under.y)}`
+      return null
+    }, Number(px))
+    if (fault) throw new Error(`${page.viewportSize()?.width}x${page.viewportSize()?.height}: ${fault}`)
+  },
   /** wait <ms>: lets a glide or animation finish. */
   wait: (page, ms) => page.waitForTimeout(Number(ms)),
   /** screenshot <name>: saves a PNG and returns its path. */
