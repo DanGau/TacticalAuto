@@ -5,7 +5,7 @@ import { CHILL_FREEZE, CRIT_BONUS, CLOAK_DAMAGE, GRID, NUMB_TURNS, OVERKILL_FROM
 import { amount, CARDS, type CardId } from './cards'
 import { awaiting, stepBattle } from './combat'
 import type { GameEvent } from './combat-event'
-import { distance } from './grid'
+import { distance, walks } from './grid'
 import { TUNING } from './tuning'
 import { beginTurn, destinations, draw, endTurn, intents, resolve, targetsOf, whyNot } from './turn'
 import { SLAM_DAMAGE } from './battle'
@@ -187,3 +187,38 @@ test('a stunned hero gains no Energy; the battle waits on the hero only in the p
 function markUnit(u: { mark: number }) {
   u.mark = 2
 }
+
+test('a Jump leaps a wall a Move cannot pass, onto a free tile, hits from there and counts as moved', () => {
+  const { battle, hero, aliens } = arena([], [{ x: 13, y: 10 }])
+  plain(battle)
+  for (let y = 0; y < GRID; y++) {
+    battle.props[y * GRID + 11] = 'stack'
+    battle.bulk[y * GRID + 11] = 2
+  }
+  battle.height[10 * GRID + 12] = 3
+  walks.delete(battle)
+  Object.assign(hero, { x: 10, y: 10 })
+  battle.pile.hand = [{ id: 'rush', level: 1 }, { id: 'pounce', level: 1 }]
+  battle.energy = 9
+  expect(targetsOf(battle, battle.pile.hand[0])).toEqual([])
+  const ends = destinations(battle, battle.pile.hand[1])
+  expect(ends).toContainEqual({ x: 12, y: 10 })
+  expect(ends.every((t) => battle.props[t.y * GRID + t.x] === 'none' && distance(t, aliens[0]) <= 1)).toBe(true)
+  const hp = aliens[0].hp
+  play(battle, 'pounce', null, 1, { x: 12, y: 10 })
+  expect([hero.x, hero.y, hero.stepped]).toEqual([12, 10, true])
+  expect(aliens[0].hp).toBeLessThan(hp)
+})
+
+test('Follow Through deals more once a card has moved the hero this turn', () => {
+  const { battle, hero, aliens } = arena([], [{ x: 11, y: 10 }])
+  plain(battle)
+  const dealt = () => {
+    const hp = aliens[0].hp
+    play(battle, 'followThrough', aliens[0].id)
+    return hp - aliens[0].hp
+  }
+  const still = dealt()
+  hero.stepped = true
+  expect(dealt() - still).toBe(amount('followThrough', 1, 'onTheMove'))
+})

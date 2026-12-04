@@ -66,6 +66,10 @@ export interface Kind extends Flow {
   area?: number
   /** Tiles the hero steps first, to a tile the player chooses; an attack hits from there. */
   move?: Up
+  /** Tiles the hero leaps first, over anything between, to a free tile the player chooses; an attack hits from there. */
+  jump?: Up
+  /** Damage each hit does more once a card has moved the hero this turn. */
+  onTheMove?: Up
   /** Tiles the hero steps last, to a tile the player chooses no nearer the aliens. */
   retreat?: Up
   knock?: Up
@@ -114,7 +118,7 @@ const cards = {
   fallBack: { name: 'Fall Back', type: 'skill', rarity: 'basic', cost: 1, retreat: [3, 4] },
   steadyAim: { name: 'Steady Aim', type: 'skill', rarity: 'basic', cost: 1, aim: [5, 8], retain: true },
   // Each class's signature card, 1 in its starter deck.
-  heroicLeap: { name: 'Heroic Leap', type: 'attack', rarity: 'basic', classes: ['assault'], cost: 2, move: [4, 5], damage: [5, 7], range: 1, area: 1, makes: ['moved'], foe: 'crowded' },
+  heroicLeap: { name: 'Heroic Leap', type: 'attack', rarity: 'basic', classes: ['assault'], cost: 2, jump: [4, 5], damage: [5, 7], range: 1, area: 1, makes: ['moved'], foe: 'crowded' },
   meteor: { name: 'Meteor Strike', type: 'attack', rarity: 'basic', classes: ['heavy'], cost: 2, damage: [6, 9], range: 6, area: 1, foe: 'crowded' },
   headshot: { name: 'Headshot', type: 'attack', rarity: 'basic', classes: ['sniper'], cost: 2, damage: [10, 14], range: 10, mark: 1, makes: ['mark'], foe: 'strongest' },
   healingLight: { name: 'Healing Light', type: 'skill', rarity: 'basic', classes: ['support'], cost: 1, heal: [3, 5], block: 3, exhaust: true },
@@ -141,6 +145,9 @@ const cards = {
   railgun: { name: 'Railgun', weapons: ['sniper', 'lmg'], type: 'attack', rarity: 'epic', cost: 3, damage: [16, 22], range: 12, exhaust: true, makes: ['overkill'], foe: 'farthest' },
   hitAndRun: { name: 'Hit and Run', weapons: ['rifle', 'smg', 'pistols'], type: 'attack', rarity: 'common', cost: 1, damage: [4, 6], retreat: 2, foe: 'nearest' },
   flank: { name: 'Flank', weapons: ['rifle', 'shotgun', 'smg', 'pistols'], type: 'attack', rarity: 'common', cost: 1, move: 3, damage: [4, 6], makes: ['moved'], foe: 'weakest' },
+  pounce: { name: 'Pounce', weapons: ['hammer', 'sword', 'shield', 'fists'], type: 'attack', rarity: 'common', cost: 1, jump: 3, damage: [5, 7], range: 1, makes: ['moved'], foe: 'nearest' },
+  vaultShot: { name: 'Vault Shot', weapons: ['rifle', 'sniper', 'smg', 'lmg', 'pistols'], type: 'attack', rarity: 'common', cost: 1, jump: 3, damage: [4, 6], makes: ['moved'], foe: 'strongest' },
+  followThrough: { name: 'Follow Through', type: 'attack', rarity: 'common', cost: 1, damage: [4, 5], onTheMove: [4, 6], foe: 'nearest' },
   slug: { name: 'Slug Round', weapons: ['shotgun'], type: 'attack', rarity: 'common', cost: 1, damage: [7, 9], knock: 2, makes: ['moved', 'impact'], foe: 'nearest' },
   fanHammer: { name: 'Fan the Hammer', weapons: ['pistols', 'smg'], type: 'attack', rarity: 'rare', cost: 2, damage: 2, hits: [5, 7], makes: ['shots'], foe: 'any' },
   killShot: { name: 'Kill Shot', weapons: ['sniper'], type: 'attack', rarity: 'rare', cost: 3, damage: [16, 20], marked: [6, 8], makes: ['overkill'], foe: 'strongest' },
@@ -160,7 +167,7 @@ const cards = {
   reload: { name: 'Tactical Reload', type: 'skill', rarity: 'common', cost: [1, 0], draw: 2 },
   lure: { name: 'Lure', type: 'skill', rarity: 'common', cost: 0, range: 6, pull: [2, 3], makes: ['moved'], foe: 'farthest' },
   plating: { name: 'Plating', classes: ['heavy'], type: 'skill', rarity: 'common', cost: 1, armor: [3, 5], makes: ['armor'] },
-  jumpJets: { name: 'Jump Jets', classes: ['assault'], type: 'skill', rarity: 'common', cost: 1, move: [5, 7], block: 3 },
+  jumpJets: { name: 'Jump Jets', classes: ['assault'], type: 'skill', rarity: 'common', cost: 1, jump: [4, 5], block: [3, 5] },
   adrenaline: { name: 'Adrenaline', type: 'skill', rarity: 'rare', cost: 0, energy: [1, 2], draw: 2, exhaust: true },
   flashbang: { name: 'Flashbang', type: 'skill', rarity: 'rare', cost: 1, range: 5, area: 1, stun: true, exhaust: [true, false], foe: 'any' },
   medkit: { name: 'Field Medic', classes: ['support'], type: 'skill', rarity: 'rare', cost: 1, heal: [4, 6], exhaust: true },
@@ -218,7 +225,7 @@ const cards = {
   coldSnap: { name: 'Cold Snap', type: 'attack', rarity: 'rare', classes: ['cryo'], bridges: ['smg', 'sword'], cost: 1, range: 5, chill: 3, perChill: [2, 3], makes: ['chill'], foe: 'strongest' },
   iceWall: { name: 'Ice Wall', type: 'skill', rarity: 'common', classes: ['cryo'], cost: 1, range: 5, chill: 2, iceWall: true, makes: ['chill'], foe: 'nearest' },
   markPrey: { name: 'Mark the Prey', type: 'skill', rarity: 'common', classes: ['phantom'], cost: 0, range: 6, mark: [2, 3], makes: ['mark'], foe: 'strongest' },
-  shadowStep: { name: 'Shadow Step', type: 'skill', rarity: 'rare', classes: ['phantom'], bridges: ['lmg'], cost: 1, move: [4, 6], retain: true },
+  shadowStep: { name: 'Shadow Step', type: 'skill', rarity: 'rare', classes: ['phantom'], bridges: ['lmg'], cost: 1, jump: [4, 5], retain: true },
 } satisfies Record<string, Kind | (Omit<Kind, 'lends' | 'text' | 'makes' | 'reads'> & { relic: RelicId })>
 
 // Relics import combat, which imports this module, so a relic is read only once everything has loaded.
@@ -276,7 +283,7 @@ export const aimed = (id: CardId) => {
 }
 
 /** Whether the card moves the hero, to a tile the player chooses. */
-export const movesHero = (id: CardId) => !!(CARDS[id].move || CARDS[id].retreat)
+export const movesHero = (id: CardId) => !!(CARDS[id].move || CARDS[id].jump || CARDS[id].retreat)
 
 /** Whether the card deals damage: its own, or as much as a stat or a stack says. */
 export const deals = (id: CardId) => {
@@ -295,10 +302,12 @@ export function cardText(id: CardId, level = 1): string {
   const parts = [
     k.retain && '[Retain].',
     n('move') && `[Move] ${n('move')}.`,
+    n('jump') && `[Jump] ${n('jump')}.`,
     n('chill') && k.perChill && `Apply ${n('chill')} [Chill].`,
     k.from === 'block' && n('block') && `Gain ${n('block')} [Block].`,
     k.from && `Deal damage equal to ${k.from === 'block' ? '[Block]' : `[Armor], at most ${POWERHOUSE_ARMOR}`}${k.times ? ` ×${k.times}` : ''}.`,
     n('damage') && `Deal ${n('damage')} damage${hits > 1 ? ` ${hits} times` : ''}${k.area ? `. [Area] ${k.area}` : k.line ? `. [Line] ${k.line}` : ''}.`,
+    n('onTheMove') && `[Moved] this turn: deal ${n('onTheMove')} more.`,
     n('perMark') && `Deal ${n('perMark')} more per [Mark].`,
     n('perBurn') && `[Consume] [Burn]: deal ${n('perBurn')} per stack.`,
     n('perChill') && `Deal ${n('perChill')} per [Chill].`,

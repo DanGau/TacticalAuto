@@ -28,12 +28,13 @@ Picked up, or under the mouse, a card previews on the board what playing it does
 
 ## Moving by card
 
-A card with **Move** or **Retreat** asks for a tile. Picked up, it lights each tile it reaches: within its Move, those from which an attack has a target; within its Retreat, those no nearer the aliens. A tile tapped, or under the mouse, previews the hero there and the aliens' answer: a line from each alien that strikes it this turn, and from each that will move into reach, its way there, its board saying ➜ ⚔ and what it then deals. A second tap plays the card. A Phantom chooses for itself whether to end behind a Marked alien. Bots take the tile best for a shot, or for a Retreat the one the intents deal least.
+A card with **Move**, **Jump** or **Retreat** asks for a tile. A Jump leaps to any free tile within N, over units, walls and heights; it counts as a Move, so Vanguard's rule and every "Moved this turn" payoff read it. There is no Dash: a step then a hit is Move. Picked up, it lights each tile it reaches: within its Move or Jump, those from which an attack has a target; within its Retreat, those no nearer the aliens. A tile tapped, or under the mouse, previews the hero there and the aliens' answer: a line from each alien that strikes it this turn, and from each that will move into reach, its way there, its board saying ➜ ⚔ and what it then deals. A second tap plays the card. A Phantom chooses for itself whether to end behind a Marked alien. Bots take the tile best for a shot, or for a Retreat the one the intents deal least.
 
 ## Card types
 
 - **Target.** A card that hits an alien opens with whom it hits ("**Highest HP**: Deal 12 damage."), and hits that alien, the nearest of equals. Only those in range and line of sight count. Conditions are assigned in `core/cards.ts`: shotguns hit the nearest, snipers the highest HP or farthest, executes the lowest HP, areas where most aliens are caught. **Marked** and **Burning** need one. **Any**, on rare cards only, lets the player pick. Before it is played, each card names its target, and each alien shows the hand slots that would hit it (⌖ 1 3).
 - **Attack.** Deals damage to an alien. It needs a target in range and line of sight from where the hero stands. With none, the card is greyed and says why ("No target in range 1."). A card with **Move** reaches a target within its move plus its range, stepping first to the tile chosen and hitting from there.
+- **Chains.** A card that moves then hits is one card (Rush, Flank, Pounce, Vault Shot). Across cards, a move first lifts what follows: Vanguard's hits and Follow Through deal more once a card has moved the hero this turn, so a move card before an attack is a sequencing choice.
 - **Skill.** Block, moves, draw, Energy, healing and the like.
 - **Power.** Lasts the battle. Most lend a gear or relic effect to every attack, so the quantities below come from Powers.
 

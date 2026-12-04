@@ -7,7 +7,7 @@ import { BEACON_BLOCK, CRYO_KNOCK, PHANTOM_CAP, PHANTOM_FACTOR, RIDER_CAP, TURRE
 import { enemiesOf, has, nearest, onTile, shootable } from '../core/fighters'
 import { bestPath, goalOf } from '../core/pathing'
 import { behind } from '../core/attack'
-import { distance } from '../core/grid'
+import { above, distance } from '../core/grid'
 import { randomInt } from '../core/rng'
 
 type Play = { index: number; target: number | null; to?: Tile | null }
@@ -34,7 +34,7 @@ export function tileFor(battle: Battle, card: Card): Tile | null {
     const goal = target ? undefined : goalOf(battle, hero, enemiesOf(battle, hero))
     score = (end, steps) =>
       target
-        ? [harm(end), shot(end, target) ? 0 : 1, has(hero, 'phantom') && target.mark > 0 && !behind(end, target) ? 1 : 0, distance(end, target), steps]
+        ? [harm(end), shot(end, target) ? 0 : 1, has(hero, 'phantom') && target.mark > 0 && !behind(end, target) ? 1 : 0, -above(battle, end, target), distance(end, target), steps]
         : [harm(end), -aliens.filter((a) => shot(end, a)).length, goal ? distance(end, goal) : 0, steps]
   }
   return { ...(bestPath(routes, hero, score).at(-1) ?? { x: hero.x, y: hero.y }) }
@@ -106,7 +106,7 @@ function worth(battle: Battle, card: Card, target: Unit | undefined, to: Tile | 
     // Knockback that leaves the target alive drives it out of reach of the hand's other attacks.
     if (n('knock') > 0 && dealt < left) {
       const far = distance(target, hero) + n('knock') + (target.chill > 0 ? CHILL_SLIDE + (has(hero, 'cryo') ? CRYO_KNOCK : 0) : 0)
-      const lost = battle.pile.hand.filter((c) => c !== card && deals(c.id) && !CARDS[c.id].move && (CARDS[c.id].range ?? hero.stats.range) < far).length
+      const lost = battle.pile.hand.filter((c) => c !== card && deals(c.id) && !CARDS[c.id].move && !CARDS[c.id].jump && (CARDS[c.id].range ?? hero.stats.range) < far).length
       value -= 0.3 * n('knock') * lost
     }
   }
@@ -117,8 +117,10 @@ function worth(battle: Battle, card: Card, target: Unit | undefined, to: Tile | 
   if (k.from === 'block') value += 0.5 * Math.min(n('block'), coming) + 0.5 * n('block')
   value += TURRET_DAMAGE * n('turrets')
   // A Vanguard's move first lifts every hit in hand; a Powerhouse's move throws away its Armor.
-  const moves = n('move') > 0 || n('retreat') > 0
-  if (moves && has(hero, 'assault') && !hero.stepped) value += VANGUARD_DAMAGE * battle.pile.hand.reduce((sum, c) => sum + (CARDS[c.id].type === 'attack' && c !== card ? Math.max(1, amount(c.id, c.level, 'hits')) : 0), 0) * 0.5
+  const moves = n('move') > 0 || n('jump') > 0 || n('retreat') > 0
+  // So does any move for the hand's Moved payoffs.
+  const lifted = (c: Card) => (has(hero, 'assault') ? VANGUARD_DAMAGE : 0) + amount(c.id, c.level, 'onTheMove')
+  if (moves && !hero.stepped) value += battle.pile.hand.reduce((sum, c) => sum + (CARDS[c.id].type === 'attack' && c !== card ? lifted(c) * Math.max(1, amount(c.id, c.level, 'hits')) : 0), 0) * 0.5
   if (moves && has(hero, 'heavy') && !hero.stepped) value -= 0.5 * (hero.block ?? 0)
   if (n('reach') > 0) value += stranded ? 3 : 0.2
   if (has(hero, 'support')) value += 0.5 * BEACON_BLOCK * n('retreat')
@@ -132,8 +134,8 @@ function worth(battle: Battle, card: Card, target: Unit | undefined, to: Tile | 
     if (to) value += (keen ? 1 : 0.8) * (coming - Math.max(0, threatAt(battle, hero, to) - (hero.block ?? 0)))
   }
   // A move pays when it brings an attack in hand into reach.
-  if ((n('move') > 0 || n('retreat') > 0) && !deals(card.id)) {
-    value += stranded && n('move') > 0 ? 3 : 0.3
+  if (moves && !deals(card.id)) {
+    value += stranded && n('retreat') === 0 ? 3 : 0.3
   }
   return value
 }

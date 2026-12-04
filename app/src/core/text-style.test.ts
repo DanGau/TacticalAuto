@@ -112,7 +112,7 @@ const MECHANICS: Record<keyof Required<Kind>, string[] | null | ((id: CardId) =>
   name: null, type: null, rarity: null, classes: null, weapons: null, bridges: null, cost: null, damage: null, hits: null, times: null, range: null, reach: null, heal: null, draw: null, text: null, lends: null,
   foe: (id) => [KEYWORD_OF.get(FOES[CARDS[id].foe!].tag)!],
   from: (id) => [CARDS[id].from === 'block' ? 'Block' : 'Armor'],
-  move: ['Move'], retreat: ['Retreat'], knock: ['Knockback'], pull: ['Pull'], aim: ['Aim'],
+  move: ['Move'], jump: ['Jump'], onTheMove: ['Move'], retreat: ['Retreat'], knock: ['Knockback'], pull: ['Pull'], aim: ['Aim'],
   perMark: ['Mark'], marked: ['Mark'], mark: ['Mark'], perBurn: ['Consume', 'Burn'], burn: ['Burn'], perChill: ['Chill'], chill: ['Chill'],
   // A Turret or Fire says its tiles in words.
   area: (id) => (CARDS[id].turret || CARDS[id].fire ? [] : ['Area']),

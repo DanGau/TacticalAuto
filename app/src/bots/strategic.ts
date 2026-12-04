@@ -137,7 +137,7 @@ const RARITY_WORTH = { basic: 0.5, common: 1, rare: 2, epic: 3 }
 
 /** What card `id` is worth in the deck, wherever it is drawn, `held` if it is in it already: its rarity and what it adds to the combos. */
 export const cardWorth = (run: Run, id: CardId, held = false) =>
-  RARITY_WORTH[CARDS[id].rarity] + 0.5 * comboWorth(run, CARDS[id]) + (run.hero.cls ? 0.5 * CLASS_FIT[run.hero.cls](CARDS[id]) : 0) + (bridging(run, id) ? BRIDGE_WORTH : 0) + PUNCH * punch(id) + need(run, id) - copies(run, id, held)
+  RARITY_WORTH[CARDS[id].rarity] + 0.5 * comboWorth(run, CARDS[id]) + (run.hero.cls ? 0.5 * CLASS_FIT[run.hero.cls](CARDS[id]) : 0) + (bridging(run, id) ? BRIDGE_WORTH : 0) + PUNCH * punch(id) + chain(run, id) + need(run, id) - copies(run, id, held)
 
 /** Damage a card deals for its Energy, hits and area counted. */
 const punch = (id: CardId) => {
@@ -147,6 +147,15 @@ const punch = (id: CardId) => {
   return (each * hits * (k.area || k.line ? 1.5 : 1)) / ((typeof k.cost === 'number' ? k.cost : k.cost[0]) + 1)
 }
 const PUNCH = 0.15
+
+/** What a Moved payoff is worth more: its bonus, by the share of the deck that moves the hero. */
+const chain = (run: Run, id: CardId) => {
+  const more = CARDS[id].onTheMove
+  if (!more) return 0
+  const movers = run.deck.filter((c) => CARDS[c.id].move || CARDS[c.id].jump).length / Math.max(1, run.deck.length)
+  return CHAIN * movers * (typeof more === 'number' ? more : more[0])
+}
+const CHAIN = 0.5
 
 /** Each copy held makes another worth less; a Power lending an effect held already lends nothing more. */
 const copies = (run: Run, id: CardId, held: boolean) => (run.deck.filter((c) => c.id === id).length - (held ? 1 : 0)) * (CARDS[id].lends ? 10 : 0.5)
@@ -164,14 +173,14 @@ const NEED = 2
 
 /** What a card is worth more to each class's rule: what the rule rides on or rewards. */
 const CLASS_FIT: Record<ClassId, (k: (typeof CARDS)[CardId]) => number> = {
-  assault: (k) => (k.move ? 1 : 0) + (k.type === 'attack' && (amount(k, 'hits') > 1) ? 0.5 : 0),
-  heavy: (k) => (k.block || k.armor || k.from ? 1 : 0) - (k.move ? 0.5 : 0),
+  assault: (k) => (k.move || k.jump || k.onTheMove ? 1 : 0) + (k.type === 'attack' && (amount(k, 'hits') > 1) ? 0.5 : 0),
+  heavy: (k) => (k.block || k.armor || k.from ? 1 : 0) - (k.move || k.jump ? 0.5 : 0),
   sniper: (k) => (k.aim || k.mark || k.perMark || k.marked ? 1 : 0),
   support: (k) => (k.retreat || k.block ? 1 : 0),
   engineer: (k) => (k.area || k.line || k.turret || k.turrets ? 1.5 : 0),
   pyro: (k) => (amount(k, 'hits') > 1 || k.area ? 1 : 0) + (k.perBurn ? 1 : 0),
   cryo: (k) => (k.chill || k.perChill ? 1 : 0),
-  phantom: (k) => (k.mark || k.cloak || (k.move && k.type === 'skill') ? 1 : 0),
+  phantom: (k) => (k.mark || k.cloak || ((k.move || k.jump) && k.type === 'skill') ? 1 : 0),
 }
 const amount = (k: (typeof CARDS)[CardId], of: 'hits') => (typeof k[of] === 'number' ? (k[of] as number) : ((k[of] as readonly number[] | undefined)?.[0] ?? 0))
 

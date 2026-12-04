@@ -245,7 +245,7 @@ function struck(battle: Battle, index: number, target: number | null, { events }
   const hero = heroOf(battle)!
   const at = target === null ? targetsOf(battle, card)[0] : battle.units.find((u) => u.id === target)
   if (!at) return []
-  const step = amount(card.id, card.level, 'move') > 0 ? events.find((e) => e.type === 'move' && e.id === hero.id) : undefined
+  const step = amount(card.id, card.level, 'move') + amount(card.id, card.level, 'jump') > 0 ? events.find((e) => e.type === 'move' && e.id === hero.id) : undefined
   const from = step?.type === 'move' ? step.path.at(-1)! : hero
   const beside = hitTiles(from, card, at)
   return beside.length > 0 ? [at, ...beside] : []

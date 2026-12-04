@@ -34,10 +34,11 @@ const TERMS: Record<string, Keyword> = {
   Thorns: { text: '[When Hit], deal N damage to the attacker.' },
   // Moving and being moved.
   Move: { text: 'Step to a tile you choose, up to N away. An attack hits from there.', forms: ['Moved'] },
+  Jump: { text: 'Leap to a free tile you choose, up to N away, over units, walls and heights. Counts as [Move].', forms: ['Jumped'] },
   Retreat: { text: 'Step to a tile you choose, up to N away and no nearer the aliens. [Intents] out of reach miss.' },
   Knockback: { text: 'Push the target N tiles away. Stopped by something: [Impact]. Off a ledge or edge: [Fall].' },
   Pull: {},
-  Fall: { text: `Off a ledge higher than its jump: ${FALL_DAMAGE} damage per level. Over an edge: a boss or you take ${EDGE_DAMAGE}, others die. Ignores [Armor].`, forms: ['Falls'] },
+  Fall: { text: `Off a ledge higher than it climbs: ${FALL_DAMAGE} damage per level. Over an edge: a boss or you take ${EDGE_DAMAGE}, others die. Ignores [Armor].`, forms: ['Falls'] },
   Behind: { text: 'The side an alien faces away from: it faces where it last walked, or away from you once [Displaced].' },
   // Whom a card hits.
   Nearest: {},

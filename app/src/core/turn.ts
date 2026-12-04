@@ -104,8 +104,19 @@ export function endTurn(battle: Battle): void {
 /** The reach of a card's hits: its own, else the hero's weapon's. */
 const reachOf = (card: Card, hero: Unit) => (CARDS[card.id].range ?? hero.stats.range) + (deals(card.id) ? hero.reach : 0)
 
-/** Tiles the card moves the hero, none while it is rooted. */
-const stepsOf = (card: Card, hero: Unit) => (hero.rooted > 0 ? 0 : amount(card.id, card.level, 'move'))
+/** The paths a card's Move or Jump may take the hero before it hits, the empty one first; just that while it is rooted. */
+function legsOf(battle: Battle, hero: Unit, card: Card): Tile[][] {
+  const n = (of: 'move' | 'jump') => (hero.rooted > 0 ? 0 : amount(card.id, card.level, of))
+  return n('move') > 0 ? paths(battle, hero, n('move')) : n('jump') > 0 ? leaps(battle, hero, n('jump')) : [[]]
+}
+
+/** A Jump of up to `n`: one stride to each free tile within `n`, whatever stands or rises between. */
+export function leaps(battle: Battle, hero: Tile, n: number): Tile[][] {
+  const out: Tile[][] = [[]]
+  for (let y = hero.y - n; y <= hero.y + n; y++)
+    for (let x = hero.x - n; x <= hero.x + n; x++) if ((x !== hero.x || y !== hero.y) && !blocked(battle, x, y) && battle.ground[y * GRID + x] !== 'void') out.push([{ x, y }])
+  return out
+}
 
 /** The aliens a card may be played at: of those revealed and in reach from `from`, else from where the hero stands or can step to, the one its condition picks, or each if the player picks. */
 export function targetsOf(battle: Battle, card: Card, from?: Tile): Unit[] {
@@ -113,8 +124,7 @@ export function targetsOf(battle: Battle, card: Card, from?: Tile): Unit[] {
   if (!hero || !aimed(card.id)) return []
   const aliens = battle.units.filter((u) => u.side === 'alien' && u.revealed && u.hp > 0 && !u.cloaked)
   const aim = { ...hero, stats: { ...hero.stats, range: reachOf(card, hero) } }
-  const steps = stepsOf(card, hero)
-  const ends: Tile[] = from ? [from] : steps > 0 ? [hero, ...paths(battle, hero, steps).flatMap((p) => p.slice(-1))] : [hero]
+  const ends: Tile[] = from ? [from] : legsOf(battle, hero, card).map((p) => p.at(-1) ?? hero)
   const valid = aliens.filter((a) => ends.some((end) => shootable(battle, aim, end, a)))
   const at = from ?? hero
   const caught = (a: Unit) => {
@@ -126,15 +136,15 @@ export function targetsOf(battle: Battle, card: Card, from?: Tile): Unit[] {
 
 /**
  * The paths a card that moves the hero may take, one to each tile the player may choose, the hero's own first: up to
- * its Move, to where an attack has a target; or up to its Retreat, no nearer the aliens in the fight. None while rooted.
+ * its Move or Jump, to where an attack has a target; or up to its Retreat, no nearer the aliens in the fight. None while rooted.
  */
 export function routesOf(battle: Battle, card: Card): Tile[][] {
   const hero = heroOf(battle)
   if (!hero || !movesHero(card.id) || hero.rooted > 0) return []
-  const n = (of: 'move' | 'retreat') => amount(card.id, card.level, of)
-  const all = paths(battle, hero, n('move') || n('retreat'))
+  const retreat = amount(card.id, card.level, 'retreat')
+  const all = retreat > 0 ? paths(battle, hero, retreat) : legsOf(battle, hero, card)
   const end = (path: Tile[]) => path.at(-1) ?? hero
-  if (n('move') > 0) return aimed(card.id) ? all.filter((p) => targetsOf(battle, card, end(p)).length > 0) : all
+  if (retreat === 0) return aimed(card.id) ? all.filter((p) => targetsOf(battle, card, end(p)).length > 0) : all
   const aliens = battle.units.filter((u) => u.side === 'alien' && u.engaged && u.hp > 0)
   const gap = (t: Tile) => Math.min(Infinity, ...aliens.map((a) => distance(a, t)))
   return all.filter((p) => gap(end(p)) >= gap(hero))
@@ -183,7 +193,10 @@ export function resolve(battle: Battle): GameEvent[] {
   const kind = CARDS[card.id]
   const n = (of: Parameters<typeof amount>[2]) => amount(card.id, card.level, of)
   const src = { kind: 'card' as const, id: card.id }
-  if (queued.to && stepsOf(card, hero) > 0) go(battle, hero, toward(battle, hero, stepsOf(card, hero), queued.to), events)
+  if (queued.to) {
+    const legs = legsOf(battle, hero, card)
+    if (legs.length > 1) go(battle, hero, bestPath(legs, hero, (end, n) => [distance(end, queued.to!), n]), events)
+  }
   // A card that moved the hero hits from where it stands.
   const target = battle.units.find((u) => u.id === (queued.target ?? targetsOf(battle, card, hero)[0]?.id))
   const tiles = target ? hitTiles(hero, card, target) : []
@@ -250,12 +263,12 @@ export function resolve(battle: Battle): GameEvent[] {
 /** Damage a hero's hits do more for its stats beyond the base: from its class, gear and level. */
 const strength = (hero: Unit) => hero.stats.damage - BASE_STATS.damage
 
-/** Damage each hit of `card` does `target` before the hero's stats: the card's own, or its Block or Armor; and more per Mark on it. */
+/** Damage each hit of `card` does `target` before the hero's stats: the card's own, or its Block or Armor; more per Mark on it, and once a card has moved the hero. */
 export function cardDamage(hero: Unit, card: Card, target: Unit): number {
   const k = CARDS[card.id]
   const n = (of: Parameters<typeof amount>[2]) => amount(card.id, card.level, of)
   const own = k.from ? (k.from === 'block' ? (hero.block ?? 0) : Math.min(hero.armor, POWERHOUSE_ARMOR)) * (k.times ?? 1) : n('damage')
-  return own + n('perMark') * target.mark + n('perChill') * target.chill
+  return own + n('perMark') * target.mark + n('perChill') * target.chill + (hero.stepped ? n('onTheMove') : 0)
 }
 
 /** The tiles beside the target a card's damage reaches: within its area, or along its line away from the hero. */
