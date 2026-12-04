@@ -38,6 +38,7 @@ export interface Toll {
   deck: number
   /** Turns the hero played, and Energy it left unspent with a card it could still play. */
   turns: number
+  rounds: number
   wasted: number
   most: number
   before: number
@@ -164,7 +165,7 @@ function play(seed: number, next: (run: Run) => Action, loadout: Loadout = {}, r
         if (event.winner === null) result.draws++
         result.durations.push(clock.done)
         const fought = run.report!.hero!
-        result.tolls.push({ nth: result.battles, leg: begun[1], kind: run.mission!.kind, elite: begun[3], won: event.winner === 'human', goal: battle!.goal, challenge: battle!.challenge, ground: battle!.arenaKind, deck: dealt.deck, turns: dealt.turns, wasted: dealt.wasted, most: fought.maxHp, before: begun[2], after: fought.hp, downed: battle!.downed.length, maxHit: hits.max, bossRounds: hits.rounds, healed: fought.tally.healed })
+        result.tolls.push({ nth: result.battles, leg: begun[1], kind: run.mission!.kind, elite: begun[3], won: event.winner === 'human', goal: battle!.goal, challenge: battle!.challenge, ground: battle!.arenaKind, deck: dealt.deck, turns: dealt.turns, rounds: battle!.round, wasted: dealt.wasted, most: fought.maxHp, before: begun[2], after: fought.hp, downed: battle!.downed.length, maxHit: hits.max, bossRounds: hits.rounds, healed: fought.tally.healed })
         clock = { next: 0, done: 0 }
       }
       continue

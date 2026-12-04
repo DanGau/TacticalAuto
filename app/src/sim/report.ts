@@ -21,6 +21,8 @@ export interface Report {
   jumps: Record<string, number>
   /** What battles cost the hero, as shares of its most health in percent: lost and left, each by mean, and left by leg; points lost; falls a battle; battles ended under 75%. */
   attrition: { lost: number; hp: number; points: number; downed: number; worn: number; legs: number[] }
+  /** Turns a battle played by hand, and rounds, by mean. */
+  pace: { turns: number; rounds: number }
   /** Runs lost, by the hero's health entering the last battle: sudden from SUDDEN up, attrition under WORN, mixed between; the share of sudden ones with a boss or commander; and what the sudden ones were. */
   losses: { sudden: number; mixed: number; attrition: number; elite: number; what: string }
   /** Battles begun from SUDDEN up that ended under SPIKE or lost, in percent of such battles, by what they were. */
@@ -97,6 +99,7 @@ export function report(results: RunResult[]): Report {
       worn: Math.round(100 * each((t) => (t.after < 0.75 * t.most ? 1 : 0))),
       legs: Array.from({ length: KEYS + 1 }, (_, leg) => share(tolls.filter((t) => t.leg === leg), (t) => t.after)),
     },
+    pace: { turns: Math.round(10 * each((t) => t.turns)) / 10, rounds: Math.round(10 * each((t) => t.rounds)) / 10 },
     losses: losses(fatal),
     spikes: spikes(tolls),
     hits: { max: hardest.at(-1) ?? 0, p99: hardest[Math.floor(0.99 * hardest.length)] ?? 0, bossRounds: felled[Math.floor(felled.length / 2)] ?? 0, leastBossRounds: felled[0] ?? 0 },
@@ -152,6 +155,7 @@ export function formatReport(r: Report): string {
     `a battle            ${r.moments.falls} falls, ${r.moments.fallKills} fall kills`,
     `jumps a battle      ${Object.entries(r.jumps).map(([kind, n]) => `${kind} ${n}`).join(', ')}`,
     `hero health         loses ${r.attrition.lost}% (${r.attrition.points}) a battle, ends at ${r.attrition.hp}%; ${r.attrition.worn}% of battles end under 75%; ${r.attrition.downed} fell a battle`,
+    `a battle's turns    ${r.pace.turns} played by hand, of ${r.pace.rounds} rounds`,
     `ends at, by leg     ${r.attrition.legs.map((n) => `${n}%`).join(', ')}`,
     `losses by health   ${r.losses.sudden}% sudden (began the last battle at ${100 * SUDDEN}%+), ${r.losses.mixed}% mixed, ${r.losses.attrition}% attrition (under ${100 * WORN}%); ${r.losses.elite}% of sudden had a boss`,
     `sudden losses       ${r.losses.what}`,
