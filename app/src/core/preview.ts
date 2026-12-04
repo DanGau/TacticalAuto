@@ -150,6 +150,14 @@ function play(battle: Battle, index: number, target: number | null, to: Tile | n
   return { battle: copy, events, units, rolls }
 }
 
+/** The battle as playing the card at `index` at `target`, moving the hero to `to`, leaves it on a copy holding only what the player knows, each chance decided by `fate`. */
+export function playedOn(battle: Battle, index: number, target: number | null, to: Tile | null, fate: (chance: number) => boolean): Battle {
+  const copy = copyOf(battle, fate, walks)
+  copy.queued = { index, target, to }
+  stepBattle(copy)
+  return copy
+}
+
 /** The tiles whose ground, prop or walls differ. */
 function broken(before: Battle, after: Battle): Omit<Mark, 'sure'>[] {
   const tiles: Omit<Mark, 'sure'>[] = []

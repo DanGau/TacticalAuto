@@ -2,7 +2,8 @@
 import type { Action } from '../core/apply'
 import { CHILL_SLIDE, type Battle, type Tile, type Unit } from '../core/battle'
 import { aimed, amount, CARDS, costOf, deals, movesHero, type Card } from '../core/cards'
-import { cardDamage, destinations, heroOf, hitTiles, routesOf, targetsOf, threatAt } from '../core/turn'
+import { AIM_MAX, cardDamage, destinations, heroOf, hitTiles, intents, PANIC_THREAT, routesOf, targetsOf, threatAt } from '../core/turn'
+import { playedOn } from '../core/preview'
 import { BEACON_BLOCK, CRYO_KNOCK, PHANTOM_CAP, PHANTOM_FACTOR, RIDER_CAP, TURRET_DAMAGE, VANGUARD_DAMAGE } from '../core/classes'
 import { enemiesOf, has, nearest, onTile, shootable } from '../core/fighters'
 import { bestPath, goalOf } from '../core/pathing'
@@ -140,22 +141,168 @@ function worth(battle: Battle, card: Card, target: Unit | undefined, to: Tile | 
   return value
 }
 
-/** Plays the open card worth the most for its Energy, ending the turn when none is worth playing. */
+/** Plays the open card worth the most for its Energy, ending the turn when none is worth playing; a `keen` player plans instead. */
 export function bestPlay(battle: Battle, keen: boolean): Action {
+  if (keen) return planned(battle)
   let best: Play | null = null
-  let top = keen ? 0.4 : 0.2
+  let top = 0.2
   const open = plays(battle)
-  // An attack in hand with no target: a move that brings one in reach pays.
-  const stranded = battle.pile.hand.some((c, i) => deals(c.id) && !open.some((o) => o.index === i))
+  const stranded = strandedIn(battle, open)
   for (const option of open) {
-    const card = battle.pile.hand[option.index]
-    // A card that moves the hero hits from the tile it takes it to.
-    const target = battle.units.find((u) => u.id === (option.target ?? (option.to ? targetsOf(battle, card, option.to)[0]?.id : undefined)))
-    const score = worth(battle, card, target, option.to, keen, stranded) / (costOf(card) + 0.5)
+    const score = worth(battle, battle.pile.hand[option.index], targetOf(battle, option), option.to, false, stranded) / (costOf(battle.pile.hand[option.index]) + 0.5)
     if (score > top) {
       top = score
       best = option
     }
   }
   return best ? { type: 'play', ...best } : { type: 'endTurn' }
+}
+
+/** Whether an attack in hand has no target, so a move that brings one in reach pays. */
+const strandedIn = (battle: Battle, open: Play[]) => battle.pile.hand.some((c, i) => deals(c.id) && !open.some((o) => o.index === i))
+
+/** The alien a play hits: its target, or for a card that moves the hero, the one it hits from the tile it takes it to. */
+const targetOf = (battle: Battle, option: Play) => {
+  const card = battle.pile.hand[option.index]
+  return battle.units.find((u) => u.id === (option.target ?? (option.to ? targetsOf(battle, card, option.to)[0]?.id : undefined)))
+}
+
+/**
+ * Every play open now; a card that moves the hero, to each of the TILES tiles it reaches that look best before trying:
+ * off acid and fire, least struck, giving the hand's attacks the most targets, from behind a Marked alien for a Phantom,
+ * and high.
+ */
+function everyPlay(battle: Battle): Play[] {
+  const hero = heroOf(battle)!
+  const attacks = battle.pile.hand.filter((c) => deals(c.id) && aimed(c.id))
+  const marked = has(hero, 'phantom') ? battle.units.filter((u) => u.side === 'alien' && u.revealed && u.mark > 0 && !u.cloaked) : []
+  const looks = (end: Tile) =>
+    -5 * (onTile(battle.acid, end) || onTile(battle.fire, end) ? 1 : 0) -
+    threatAt(battle, hero, end) +
+    2 * attacks.filter((c) => targetsOf(battle, c, end).length > 0).length +
+    2 * marked.filter((a) => behind(end, a) && distance(end, a) <= hero.stats.range).length +
+    0.5 * Math.max(0, ...battle.units.filter((u) => u.side === 'alien' && u.revealed).map((a) => above(battle, end, a)))
+  return plays(battle).flatMap((p) => {
+    if (!p.to) return [p]
+    const ends = destinations(battle, battle.pile.hand[p.index]).map((to) => ({ to, at: looks(to) }))
+    const best = ends.sort((a, b) => b.at - a.at).slice(0, TILES).map((e) => e.to)
+    return [...(onTile(best, p.to) ? [] : [p]), ...best.map((to) => ({ ...p, to }))]
+  })
+}
+const TILES = 5
+
+/**
+ * What a play would do, tried on copies of the battle: each hit missing, and, if any may land, each landing; how likely
+ * a hit is, taken as the mean of the chances asked, crits and other long shots aside; and the copy more likely.
+ */
+function tried(battle: Battle, option: Play): { after: Battle; score: (of: (after: Battle) => number) => number } {
+  const chances: number[] = []
+  const miss = playedOn(battle, option.index, option.target, option.to ?? null, (chance) => {
+    if (chance >= LONG_SHOT && chance < 1) chances.push(chance)
+    return chance >= 1
+  })
+  if (chances.length === 0) return { after: miss, score: (of) => of(miss) }
+  const hit = playedOn(battle, option.index, option.target, option.to ?? null, (chance) => chance >= LONG_SHOT)
+  const p = chances.reduce((a, b) => a + b, 0) / chances.length
+  return { after: p >= 0.5 ? hit : miss, score: (of) => p * of(hit) + (1 - p) * of(miss) }
+}
+/** Chances under which a roll is taken never to come about. */
+const LONG_SHOT = 0.2
+
+/**
+ * The play that leaves the board best, each tried on copies of the battle: what it did, what the aliens then mean to
+ * deal, and what the hand left can still do from there. While an attack in hand has no target, the best few are tried
+ * a play deeper, so a move that brings it in reach is seen through. Ends the turn when no play beats standing as things are.
+ */
+function planned(battle: Battle): Action {
+  const now = standing(battle, battle)
+  const scored = everyPlay(battle).map((option) => {
+    const { after, score } = tried(battle, option)
+    return { option, after, score: score((b) => standing(battle, b) + LATER * later(b)) + power(battle, option) }
+  })
+  if (strandedIn(battle, plays(battle))) {
+    for (const s of [...scored].sort((a, b) => b.score - a.score).slice(0, DEEPER)) {
+      if (s.after.phase !== 'battle' || !heroOf(s.after)) continue
+      for (const next of everyPlay(s.after)) {
+        const then = tried(s.after, next).score((b) => standing(battle, b) + LATER * later(b))
+        s.score = Math.max(s.score, then + power(battle, s.option) + power(s.after, next))
+      }
+    }
+  }
+  const best = scored.reduce<(typeof scored)[number] | null>((b, s) => (s.score > (b?.score ?? now + PLAN_MARGIN) ? s : b), null)
+  return best ? { type: 'play', ...best.option } : { type: 'endTurn' }
+}
+/** First plays tried a play deeper. */
+const DEEPER = 4
+/** What a Power is worth besides what it does at once: more while the battle is young. */
+const power = (battle: Battle, option: Play) => (CARDS[battle.pile.hand[option.index].id].type === 'power' ? (battle.round <= 2 ? 4 : 2) : 0)
+const PLAN_MARGIN = 0.1
+/** What the hand left is worth against what a play did now: less, for it may not come about. */
+const LATER = 0.7
+
+/** What a battle stands at, against how `before` stood: damage dealt and aliens killed, civilians got out, the hero's health, buffs and draw, less what the aliens mean to deal it and the civilians */
+function standing(before: Battle, after: Battle): number {
+  const hero = heroOf(after)
+  if (after.phase === 'over') return after.winner === 'human' ? WON : -WON
+  if (!hero) return -WON
+  const was = heroOf(before)!
+  let value = 0
+  for (const u of before.units) {
+    if (u.side !== 'alien' || !u.revealed) continue
+    const a = after.units.find((x) => x.id === u.id)
+    if (!a || a.hp <= 0) {
+      value += 0.5 * (u.hp + u.armor) + KILL
+      continue
+    }
+    value += 0.5 * (u.hp + u.armor - a.hp - a.armor)
+    value += 0.4 * Math.max(0, a.burn - u.burn + a.chill - u.chill + a.mark - u.mark)
+    if (a.frozen && !u.frozen) value += 1
+  }
+  const meant = intents(after)
+  const coming = meant.reduce((sum, i) => sum + (i.kind === 'attack' && i.target === hero.id ? (i.damage ?? 0) : 0), 0)
+  const panic = meant.filter((i) => i.kind === 'ability' && i.target === hero.id).length
+  const civilians = meant.reduce((sum, i) => sum + (i.kind === 'attack' && i.target !== hero.id ? (i.damage ?? 0) : 0), 0)
+  const block = hero.block ?? 0
+  value -= Math.max(0, coming - block) + PANIC_THREAT * panic + civilians
+  // A rescue pays for each civilian got out and for nearing the rest.
+  const crowd = after.units.filter((u) => u.civilian)
+  value += SAVE * (after.saved - before.saved) - (crowd.length > 0 ? 0.5 * Math.min(...crowd.map((c) => distance(c, hero))) : 0)
+  value += 0.1 * Math.min(block, 20) + (has(hero, 'heavy') && !hero.stepped ? 0.4 * block : 0)
+  value -= 0.8 * (was.hp - hero.hp)
+  value += 0.8 * (hero.armor - was.armor) + 2 * (hero.might - was.might) + AIM_HELD * (Math.min(hero.aim, AIM_MAX) - Math.min(was.aim, AIM_MAX))
+  value += TURRET_DAMAGE * (after.turrets.length - before.turrets.length) + (after === before ? 0 : after.pile.hand.length - before.pile.hand.length + 1)
+  // Standing where acid or fire burns.
+  if (onTile(after.acid, hero) || onTile(after.fire, hero)) value -= 2
+  return value
+}
+const KILL = 2
+const SAVE = 6
+/** What a point of Aim held is worth: less than the damage it turns into once spent. */
+const AIM_HELD = 0.3
+const WON = 1000
+
+/** What the hand left is worth: the cards worth most for their Energy, while it lasts; a card that moves the hero, as if it hit what it may reach. */
+function later(battle: Battle): number {
+  if (battle.phase !== 'battle' || !heroOf(battle)) return 0
+  const hand = battle.pile.hand
+  const open = hand.flatMap((card, index): Play[] => {
+    if (costOf(card) > battle.energy) return []
+    if (!aimed(card.id)) return [{ index, target: null }]
+    return targetsOf(battle, card).map((t) => ({ index, target: t.id as number | null }))
+  })
+  const stranded = strandedIn(battle, open)
+  const best = new Map<number, number>()
+  for (const option of open) {
+    const value = worth(battle, hand[option.index], targetOf(battle, option), null, true, stranded)
+    best.set(option.index, Math.max(best.get(option.index) ?? 0, value))
+  }
+  const rate = ([index, value]: [number, number]) => value / (costOf(hand[index]) + 0.5)
+  let energy = battle.energy
+  let sum = 0
+  for (const [index, value] of [...best].sort((a, b) => rate(b) - rate(a))) {
+    if (costOf(hand[index]) > energy) continue
+    energy -= costOf(hand[index])
+    sum += value
+  }
+  return sum
 }
