@@ -8,6 +8,8 @@ Every action the hero takes in a battle is a card, after Slay the Spire [1]. The
 2. **Play.** The hero's Block falls to 0, it gains its Energy and draws to its hand. The player plays cards, then ends the turn. The hand is discarded, but a card with **Retain** stays.
 3. **Enemy.** Each alien acts on its intent, as the board then stands; a melee alien runs, then strikes.
 
+A turn with no alien in the fight passes by itself: no alien means to strike or panic a human and none revealed stands within the hero's range and 3. The hero walks on, Block falls to 0, and it gains no Energy and draws nothing, so the deck cycles only on turns played. Control returns, with a fresh hand, once an alien is in the fight; Stop gives the player the next turn.
+
 The draw pile is the deck, shuffled at the start of a battle. When it runs out, the discard pile is shuffled into it. A card with **Exhaust** leaves the battle once played.
 
 ## The hero's automatic move

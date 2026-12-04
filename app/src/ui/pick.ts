@@ -173,6 +173,7 @@ export function createHand(el: HTMLElement, view: View, act: (action: Action) =>
       lift(null)
       return act({ type: 'endTurn' })
     }
+    if (button.dataset.halt !== undefined) return act({ type: 'halt' })
     if (button.dataset.target) return point(Number(button.dataset.target))
     const card = cardAt(button)
     if (!card) return lift(null)

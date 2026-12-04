@@ -15,6 +15,7 @@ import { createLog } from './ui/log'
 import { installKit } from './ui/kit'
 import { createView, type View } from './view/view'
 import { PLAYBACK } from './view/stage'
+import { BRISK } from './core/pace'
 import { HEIGHT, WIDTH } from './view/camera'
 
 // A failure shows on screen, where a player on a phone, with no console, can report it.
@@ -117,7 +118,7 @@ const player: Player = {
   turn: () => state.battle?.turn,
   settle: () => view.settle(),
   update: () => ui.update(state),
-  pause: (ms) => new Promise((done) => setTimeout(done, ms / PLAYBACK)),
+  pause: (ms) => new Promise((done) => setTimeout(done, ms / PLAYBACK / (state.battle?.advancing ? BRISK : 1))),
   show: (events) => show(events, true),
 }
 

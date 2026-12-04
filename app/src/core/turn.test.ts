@@ -7,7 +7,7 @@ import { distance } from './grid'
 import { begun, enterAt } from './roads'
 import { current } from './run'
 import { type Run } from './run-state'
-import { destinations, DRAW, ENERGY, heroOf, intents, targetsOf, threatAt, whyNot } from './turn'
+import { destinations, DRAW, ENERGY, heroOf, intents, quiet, QUIET_GAP, targetsOf, threatAt, whyNot } from './turn'
 import { wound } from './wound'
 import { REST_HEAL } from './rewards'
 import { soldierStats } from './hero'
@@ -204,4 +204,43 @@ test('a melee alien within its move and 1 intends to charge and strike, and on i
     seen++
   }
   expect(seen).toBeGreaterThan(0)
+})
+
+test('quiet turns pass by themselves, drawing nothing, until an alien is in the fight with the hero; then a fresh hand', () => {
+  let seen = 0
+  for (let seed = 1; seed <= 6; seed++) {
+    const { run, battle } = turn(seed)
+    const hero = heroOf(battle)!
+    // One alien left, far along the way to the objective, waiting.
+    const alien = battle.units.filter((u) => u.side === 'alien').sort((a, b) => distance(b, hero) - distance(a, hero))[0]
+    if (distance(alien, hero) <= hero.stats.range + QUIET_GAP + 4) continue
+    battle.units = [hero, Object.assign(alien, { engaged: false })]
+    apply(run, { type: 'endTurn' })
+    let passed = 0
+    for (let beats = 0; beats < 400 && !awaiting(battle) && battle.phase === 'battle'; beats++) {
+      if (battle.advancing && battle.stage === 'enemy') {
+        expect(battle.pile.hand).toHaveLength(0)
+        passed++
+      }
+      stepBattle(battle)
+    }
+    if (!awaiting(battle)) continue
+    expect(quiet(battle)).toBe(false)
+    expect(battle.pile.hand).toHaveLength(DRAW)
+    if (passed > 0) seen++
+  }
+  expect(seen).toBeGreaterThan(0)
+})
+
+test('halting the advance gives the player the next turn', () => {
+  const { run, battle } = turn(1)
+  const hero = heroOf(battle)!
+  expect(apply(run, { type: 'halt' }).ok).toBe(false)
+  const alien = battle.units.filter((u) => u.side === 'alien').sort((a, b) => distance(b, hero) - distance(a, hero))[0]
+  battle.units = [hero, Object.assign(alien, { engaged: false })]
+  apply(run, { type: 'endTurn' })
+  while (!battle.advancing) stepBattle(battle)
+  expect(apply(run, { type: 'halt' }).ok).toBe(true)
+  while (!awaiting(battle) && battle.phase === 'battle') stepBattle(battle)
+  expect(battle.pile.hand).toHaveLength(DRAW)
 })

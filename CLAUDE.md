@@ -36,6 +36,7 @@ Run in `app/`.
 - `npm run -s eye -- play eye/preview.json` — fails unless a card picked up shows its ghosts and health chunks and changes nothing, cancels, and plays once by a second tap, the board or a drag; Fall Back previews and plays on the tile chosen, and Pounce on a tile past a wall of aliens, the hero's ghost and their answer shown; at three sizes.
 - `npm run -s eye -- play eye/zoom.json` — fails unless a card picked up (melee, long range, area, a move with its tile) or hovered brings the hero and every tile it reaches on screen, clear of the hand and definitions, a tile 28px wide or more, at three sizes.
 - `npm run -s eye -- play eye/charge.json` — fails unless a melee alien out of reach intends ➜ ⚔, its run lined to the hero, and a move card's preview shows its charge, at three sizes.
+- `npm run -s eye -- play eye/advance.json` — fails unless a battle with no alien in reach advances by itself with Stop showing, returns control with a fresh hand once an alien is in reach, and Stop gives the next turn, at three sizes.
 - `npm run -s eye -- play eye/card-reward.json` — fails unless each reward card and Skip take a click, at the same sizes.
 - `npm run -s eye -- play eye/safehouse.json` — fails unless a safehouse upgrades the card picked, or rests for 30% of max HP, at three sizes.
 - `npm run -s eye -- play eye/shop.json` — fails unless a shop's Remove a card takes the card picked out of the deck, at three sizes.

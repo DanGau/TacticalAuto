@@ -33,7 +33,7 @@ export function handPanel(run: Run, battle: Battle): string {
     .join('')
   const exhaust = battle.pile.exhaust.length ? `<i title="Exhaust pile">✕${battle.pile.exhaust.length}</i>` : ''
   const block = hero?.block ? `<span class="block" title="Block">🛡${hero.block}</span>` : ''
-  return `<div class="cue"><span class="say"></span><div class="targets"></div></div><div class="cards">${cards}</div><div class="pile draw" title="Draw pile"><b>${battle.pile.draw.length}</b></div><div class="orb" title="Energy"></div>${block}<button class="end" data-end${mine ? '' : ' disabled'}>End Turn</button><div class="pile discard" title="Discard pile"><b>${battle.pile.discard.length}</b>${exhaust}</div>`
+  return `<div class="cue"><span class="say"></span><div class="targets"></div></div><div class="cards">${cards}</div><div class="pile draw" title="Draw pile"><b>${battle.pile.draw.length}</b></div><div class="orb" title="Energy"></div>${block}${battle.advancing ? `<button class="end stop" data-halt${battle.halted ? ' disabled' : ''}>${battle.halted ? 'Stopping' : 'Stop'}</button>` : `<button class="end" data-end${mine ? '' : ' disabled'}>End Turn</button>`}<div class="pile discard" title="Discard pile"><b>${battle.pile.discard.length}</b>${exhaust}</div>`
 }
 
 /** The Energy left, and once the card previewed is played. */
@@ -45,6 +45,7 @@ export function orb(battle: Battle, of: Preview | null): string {
 
 /** What to do next, and the cards the one previewed draws. */
 export function hint(battle: Battle, lifted: Card | null, of: Preview | null): string {
+  if (battle.advancing) return battle.halted ? 'Stopping: your turn next.' : 'No alien in reach: advancing.'
   if (!awaiting(battle)) return battle.stage === 'enemy' ? 'The aliens act.' : 'Moving.'
   const draws = of && of.drawn > 0 ? `Draw ${of.drawn}. ` : ''
   if (!lifted) return draws || 'Your turn: play cards.'

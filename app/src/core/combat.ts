@@ -10,7 +10,7 @@ import { alienAction } from './abilities'
 import { armed, moveSide, sentries, sight } from './sides'
 import { tallyOf } from './wound'
 import { thaw } from './stacks'
-import { beginTurn, chargePath, heroOf, resolve } from './turn'
+import { advance, beginTurn, chargePath, heroOf, quiet, resolve } from './turn'
 import { walk } from './pathing'
 import { pounce } from './brawlers'
 import { moved, wound } from './wound'
@@ -83,7 +83,7 @@ function charge(battle: Battle, unit: Unit): GameEvent[] {
 }
 
 /**
- * The round's next step. Move: the aliens move, then the hero's automatic move, and the hero's turn begins. Play: the
+ * The round's next step. Move: the aliens move, then the hero's automatic move, and the hero's turn begins, or passes if quiet. Play: the
  * card the player queued resolves; with none, the battle waits. Enemy: each alien acts in turn, then the round ends.
  */
 function act(battle: Battle): GameEvent[] {
@@ -91,7 +91,7 @@ function act(battle: Battle): GameEvent[] {
     if (battle.stage === 'move') {
       const events = moveSide(battle)
       const heroes = battle.turn === 'human'
-      if (heroes) beginTurn(battle)
+      if (heroes) (quiet(battle) ? advance : beginTurn)(battle)
       else battle.turn = 'human'
       if (events.length > 0 || heroes) return events
       continue

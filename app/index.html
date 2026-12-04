@@ -47,6 +47,7 @@
       #hand .block { position: absolute; left: calc((var(--side) - 62px) / 2 + 44px); bottom: calc(var(--pile) * 1.4 + 70px); padding: 2px 6px; border-radius: 10px; background: #12324a; box-shadow: 0 0 0 1.5px #6fb6ff; color: #cfe6ff; font-weight: 700; font-size: 13px; }
       #hand .end { position: absolute; right: 8px; bottom: calc(var(--pile) * 1.4 + 22px); width: calc(var(--side) - 16px); min-height: 44px; padding: 6px 4px; font-weight: bold; font-size: 16px; line-height: 1.1; color: #10141c; background: linear-gradient(#8ff0a6, #4cc46c); border: 0; border-radius: 10px; box-shadow: 0 0 0 2px #0b0e15, 0 0 0 3.5px #6fe08c88, 0 3px 8px #000a; cursor: pointer; }
       #hand .end:disabled { opacity: 0.4; cursor: default; }
+      #hand .end.stop { background: linear-gradient(#ffd97a, #f0a83c); box-shadow: 0 0 0 2px #0b0e15, 0 0 0 3.5px #ffc65a88, 0 3px 8px #000a; }
       #hand .cards { position: absolute; left: calc(var(--side) + 6px); right: calc(var(--side) + 6px); bottom: 0; height: 0; pointer-events: none; }
       #hand .tcard { touch-action: none; pointer-events: auto; }
       #hand .tcard.dragged { z-index: 6; opacity: 0.5; pointer-events: none; transition: none; }

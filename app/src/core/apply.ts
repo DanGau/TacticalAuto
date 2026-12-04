@@ -43,6 +43,8 @@ export type Action =
   | { type: 'play'; index: number; target: number | null; to?: Tile | null }
   /** Battle, on the hero's turn: end it. */
   | { type: 'endTurn' }
+  /** Battle, while the hero advances: stop, so the next turn is the player's. */
+  | { type: 'halt' }
   /** Reward phase: take the relic at `index` of run.relicOffers. */
   | { type: 'relic'; index: number }
   /** Reward phase: add the offered card at `index` to the deck, or with null skip. */
@@ -79,6 +81,11 @@ export function apply(run: Run, action: Action): Result {
     const battle = run.battle
     if (run.phase !== 'battle' || !battle || battle.phase !== 'deploy') return no('not entering')
     land(battle)
+    return ok
+  }
+  if (action.type === 'halt') {
+    if (run.phase !== 'battle' || !run.battle?.advancing) return no('not advancing')
+    run.battle.halted = true
     return ok
   }
   if (action.type === 'play' || action.type === 'endTurn') {

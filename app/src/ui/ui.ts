@@ -362,11 +362,11 @@ export function createUi(act: (action: Action) => void, view: View): Ui {
   const dial = document.getElementById('dial')!
   /** Half turns the dial has made: it only ever spins on, so a swap never jumps back. */
   let halves = 0
-  /** Shows whose turn it is on the dial in battle: the sphere turns its half for that side to the front. */
+  /** Shows whose turn it is on the dial in battle: the sphere turns its half for that side to the front; the hero's while it advances. */
   function turnDial(run: Run): void {
     const battle = run.phase === 'battle' && run.battle?.phase === 'battle' ? run.battle : null
     dial.hidden = !battle
-    if (battle && (halves % 2 === 1) !== (battle.turn === 'alien')) dial.style.setProperty('--turn', `${++halves * 180}deg`)
+    if (battle && (halves % 2 === 1) !== (battle.turn === 'alien' && !battle.advancing)) dial.style.setProperty('--turn', `${++halves * 180}deg`)
   }
 
   return {

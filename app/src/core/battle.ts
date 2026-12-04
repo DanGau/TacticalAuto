@@ -358,6 +358,10 @@ export interface Battle {
   opened: boolean
   /** Set as the hero's turn ends, until what ends it lands. */
   ending: boolean
+  /** Whether the hero's turn passed by itself, no alien in the fight with it: see quiet. */
+  advancing: boolean
+  /** Whether the player stopped the advance: the next turn is theirs. */
+  halted: boolean
   /** Burn, Chill and Mark the hero's on-hit riders have applied with the card under way. */
   riders: { burn: number; chill: number; mark: number }
   /** The alien Deadeye's first hit this turn Marks once the card under way has displaced it. */

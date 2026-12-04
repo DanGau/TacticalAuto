@@ -66,8 +66,35 @@ export function draw(battle: Battle, n: number): void {
   }
 }
 
+/** Tiles beyond the hero's weapon range within which a revealed alien keeps the hero's turn its player's. */
+export const QUIET_GAP = 3
+
+/** Whether the hero's turn would pass with nothing to answer: no alien means to strike or panic a human, none revealed stands within the hero's range and QUIET_GAP, and the player has not stopped the advance. */
+export function quiet(battle: Battle): boolean {
+  const hero = heroOf(battle)
+  if (!hero || battle.halted) return false
+  const humans = new Set(battle.units.filter((u) => u.side === 'human').map((u) => u.id))
+  if (intents(battle).some((i) => i.target !== undefined && humans.has(i.target))) return false
+  return !battle.units.some((u) => u.side === 'alien' && u.revealed && u.hp > 0 && distance(u, hero) <= hero.stats.range + QUIET_GAP)
+}
+
+/** A quiet turn passes: the hero's Block falls to 0; it gains no Energy and draws nothing, and the deck stays as it was. */
+export function advance(battle: Battle): void {
+  const hero = heroOf(battle)
+  if (hero) Object.assign(hero, { block: 0, stepped: false })
+  battle.advancing = true
+  battle.energy = 0
+  battle.stage = 'enemy'
+  battle.turn = 'alien'
+  battle.shooter = 0
+  battle.intents = []
+  battle.ending = true
+}
+
 /** The hero's turn begins: Block falls to 0, it gains its Energy and draws. A stunned hero gains none. */
 export function beginTurn(battle: Battle): void {
+  battle.advancing = false
+  battle.halted = false
   const hero = heroOf(battle)
   battle.energy = ENERGY
   battle.riders = { burn: 0, chill: 0, mark: 0 }

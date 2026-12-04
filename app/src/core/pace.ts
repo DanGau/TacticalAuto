@@ -3,6 +3,9 @@ import type { GameEvent } from './combat-event'
 import { cancelOf } from './quantities'
 
 /** How long the view takes to play each kind of event, in ms. The view animates by these; the sim times battles by them. */
+/** How many times faster the pause between turns plays while the hero advances. */
+export const BRISK = 4
+
 export const PACE = {
   /** An alien walking one tile; a soldier running one, with weight. */
   tile: 110,
