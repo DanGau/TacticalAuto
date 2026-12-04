@@ -18,17 +18,29 @@ export const ENCORE_REACH = 5
 /** How far within the map's edge a landing lies. */
 export const ENTRY_MARGIN = 4
 
-/** Where the hero lands: the open tile nearest the way in from which it can walk to the objective. */
+/** Tiles beyond an alien's reach, its move and range, a landing keeps: a round or two to take position before contact. */
+export const LANDING_GAP = 2
+/** How far from the way in a landing may lie. */
+export const LANDING_SPREAD = 8
+
+/** How far `tile` lies beyond the reach of the alien that reaches nearest it; negative within it. */
+export function clearance(battle: Battle, tile: Tile): number {
+  const aliens = battle.units.filter((u) => u.side === 'alien')
+  return Math.min(Infinity, ...aliens.map((a) => distance(a, tile) - a.stats.move - Math.max(1, a.stats.range)))
+}
+
+/** Where the hero lands: of the open tiles within LANDING_SPREAD of the way in from which it can walk to the objective, the nearest the way in LANDING_GAP beyond every alien's reach; with none, the clearest. */
 export function planEntry(battle: Battle): void {
   const toObjective = walkingDistances(battle, battle.objective)
   const depth = edgeDepths(battle)
-  let best: Tile | null = null
+  let best: { tile: Tile; key: [number, number] } | null = null
   for (let t = 0; t < GRID * GRID; t++) {
     const tile = { x: t % GRID, y: Math.floor(t / GRID) }
-    if (blocked(battle, tile.x, tile.y) || toObjective[t] === Infinity || depth[t] <= ENTRY_MARGIN || battle.ground[t] === 'mire') continue
-    if (!best || distance(tile, battle.approach) < distance(best, battle.approach)) best = tile
+    if (blocked(battle, tile.x, tile.y) || toObjective[t] === Infinity || depth[t] <= ENTRY_MARGIN || battle.ground[t] === 'mire' || distance(tile, battle.approach) > LANDING_SPREAD) continue
+    const key: [number, number] = [-Math.min(LANDING_GAP, clearance(battle, tile)), distance(tile, battle.approach)]
+    if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && key[1] < best.key[1])) best = { tile, key }
   }
-  battle.entry = best ?? openNear(battle, battle.approach)
+  battle.entry = best?.tile ?? openNear(battle, battle.approach)
 }
 
 /** The hero lands, and the battle begins. What it sets off lands as the first beat; see opening. */

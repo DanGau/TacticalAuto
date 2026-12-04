@@ -10,9 +10,9 @@ import { offerRelics } from './debrief'
 import { takeRelic } from './rewards'
 import { begun, enterAt } from './roads'
 
-/** A run entering a crossing with `relics`. */
-function landed(relics: RelicId[]): Run {
-  const run = begun(1)
+/** A run of `seed` entering a crossing with `relics`. */
+function landed(relics: RelicId[], seed = 1): Run {
+  const run = begun(seed)
   run.relics = relics
   apply(run, { type: 'go', index: 1 })
   current(run)!.stop!.goal = 'cross'
@@ -26,13 +26,15 @@ function landed(relics: RelicId[]): Run {
 }
 
 test('landing relics strip, chill and wall in where the hero comes in', () => {
-  const plain = landed([]).battle!
   const battle = landed(['shredder', 'cryo', 'bulwark']).battle!
   const near = battle.units.filter((u) => u.side === 'alien' && distance(u, battle.entry!) <= CHARGE_REACH)
   expect(near.length).toBeGreaterThan(0)
   for (const alien of near) expect(alien).toMatchObject({ armor: 0, chill: 1 })
-  expect(battle.props.filter((p) => p === 'stack').length).toBeGreaterThan(plain.props.filter((p) => p === 'stack').length)
   expect(battle.opening).toBe(true)
+  // A barricade stands unless it would wall ground off.
+  const stacks = (b: typeof battle) => b.props.filter((p) => p === 'stack').length
+  const walled = [1, 2, 3, 4, 5].filter((seed) => stacks(landed(['bulwark'], seed).battle!) > stacks(landed([], seed).battle!))
+  expect(walled.length).toBeGreaterThan(0)
 })
 
 test('a relic that needs another is offered only once that one is held', () => {

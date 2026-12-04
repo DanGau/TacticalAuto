@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { apply } from './apply'
 import { GRID, isSoldier, type Battle } from './battle'
 import { beat } from './roads'
-import { ENTRY_MARGIN } from './landing'
+import { clearance, ENTRY_MARGIN, LANDING_GAP } from './landing'
 import { distance, edgeDepths, freeTilesNear, nearestAlien } from './grid'
 import type { Goal } from './goals'
 import { current } from './run'
@@ -27,12 +27,14 @@ test('a battle stages one landing, by the fight, with every alien but burrowers 
   }
 })
 
-test('the landing lies at the far end of the crossing from the objective', () => {
+test("the landing lies beyond every alien's reach by LANDING_GAP where the ground allows, at the far end of the crossing from the objective", () => {
+  let clear = 0
   for (let seed = 1; seed <= 12; seed++) for (const goal of ['cross', 'hold'] as Goal[]) {
     const { battle } = entering(seed, goal)
-    expect(distance(battle.entry!, battle.approach)).toBeLessThanOrEqual(4)
+    if (clearance(battle, battle.entry!) >= LANDING_GAP) clear++
     expect(Math.hypot(battle.entry!.x - battle.objective.x, battle.entry!.y - battle.objective.y)).toBeGreaterThanOrEqual(20)
   }
+  expect(clear).toBeGreaterThanOrEqual(20)
 })
 
 test('the arena and every landing lie inside the map, clear of its edge', () => {
