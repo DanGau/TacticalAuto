@@ -145,7 +145,8 @@ test('Fall Back to a tile the intents cannot reach answers an attack; it takes n
     const alien = battle.units.find((u) => u.side === 'alien' && u.revealed && u.stats.range <= 1)
     if (!alien) continue
     battle.units = [hero, alien]
-    Object.assign(alien, { x: hero.x + 1, y: hero.y, engaged: true, hp: 99 })
+    // A melee alien reaches its move and 1: slowed to 1, a Fall Back of 3 outruns it.
+    Object.assign(alien, { x: hero.x + 1, y: hero.y, engaged: true, hp: 99, stats: { ...alien.stats, move: 1 } })
     battle.intents = intents(battle)
     if (threatAt(battle, hero, hero) === 0) continue
     battle.pile.hand = [{ id: 'fallBack', level: 1 }]
@@ -181,4 +182,26 @@ test('a sniper turn is one big shot: Steady Aim, then Aimed Shot lands its Aim o
   expect(hp - alien.hp).toBeGreaterThanOrEqual(12 + 5)
   expect(hero.aim).toBe(0)
   expect(battle.energy).toBe(0)
+})
+
+test('a melee alien within its move and 1 intends to charge and strike, and on its turn runs there and strikes', () => {
+  let seen = 0
+  for (let seed = 1; seed <= 10; seed++) {
+    const { run, battle } = turn(seed)
+    const hero = heroOf(battle)!
+    const alien = battle.units.find((u) => u.side === 'alien' && u.revealed && u.stats.range === 1 && u.stats.move >= 3)
+    if (!alien) continue
+    battle.units = [hero, alien]
+    Object.assign(alien, { x: hero.x + 3, y: hero.y, engaged: true, hp: 99 })
+    const [intent] = intents(battle)
+    if (intent.kind !== 'attack') continue
+    expect(intent.from && distance(intent.from, hero)).toBe(1)
+    const hp = hero.hp + (hero.block ?? 0)
+    apply(run, { type: 'endTurn' })
+    while (battle.stage === 'enemy' && battle.phase === 'battle') stepBattle(battle)
+    expect({ x: alien.x, y: alien.y }).toEqual(intent.from)
+    expect(hero.hp).toBeLessThan(hp)
+    seen++
+  }
+  expect(seen).toBeGreaterThan(0)
 })

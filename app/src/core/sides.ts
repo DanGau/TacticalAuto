@@ -6,7 +6,7 @@ import { opening } from './landing'
 import { freeTilesNear } from './grid'
 import { distance } from './grid'
 import type { GameEvent } from './combat-event'
-import { engage, onTile, fireproof, foeHas, has, extractReach, BEACON_REACH } from './fighters'
+import { charges, engage, onTile, fireproof, foeHas, has, extractReach, BEACON_REACH } from './fighters'
 import { fightPath, walk, COHESION } from './pathing'
 import { detects } from './sight'
 import { upkeep } from './upkeep'
@@ -14,14 +14,14 @@ import { moved, wound } from './wound'
 
 /**
  * The side on turn has its upkeep; each of its units walks its path, lowest id first, an alien only once it
- * engages; acid burns those still in it; then newly sighted aliens are revealed.
+ * engages, unless it charges on the enemy's turn; acid burns those still in it; then newly sighted aliens are revealed.
  */
 export function moveSide(battle: Battle): GameEvent[] {
   const events = [...(battle.opening ? opening(battle) : []), ...upkeep(battle), ...(battle.turn === 'alien' ? surface(battle) : [])]
   const watched = new Set<number>()
   for (const unit of battle.units) {
     if (unit.side !== battle.turn || unit.hp <= 0) continue
-    const path = unit.civilian ? [] : unit.engaged ? fightPath(battle, unit) : []
+    const path = unit.civilian || charges(unit) ? [] : unit.engaged ? fightPath(battle, unit) : []
     if (path.length === 0) continue
     // A sentry fires as the alien turns to go.
     if (unit.side === 'alien') events.push(...sentries(battle, unit, watched))

@@ -21,13 +21,11 @@ export function prey(battle: Battle, leaper: Unit): Unit | undefined {
   return heroes.sort((a, b) => b.stats.range - a.stats.range || distance(a, leaper) - distance(b, leaper))[0]
 }
 
-/** A leaper's one pounce, over walls and heights, onto a free tile beside its prey; [] once spent or with none in reach. */
+/** A leaper's one pounce, over walls and heights, onto a free tile beside its prey; [] once spent or with none in reach. Charging with it spends it. */
 export function pounce(battle: Battle, leaper: Unit): Tile[] {
   const target = leaper.kind === 'leaper' && !leaper.spent.includes('pounce') ? prey(battle, leaper) : undefined
   const to = target && freeTilesNear(battle, target, 1).find((t) => distance(t, target) <= 1 && !blocked(battle, t.x, t.y))
-  if (!to) return []
-  leaper.spent.push('pounce')
-  return [to]
+  return to ? [to] : []
 }
 
 /** Whether an aegis's shield turns `attacker`'s hit: it does unless the attacker stands beside it. */

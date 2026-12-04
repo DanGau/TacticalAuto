@@ -1,20 +1,22 @@
 // A battle's beat: the round's stage, and the next unit's action.
 import { HOLD_ROUNDS, RESCUE_QUORUM } from './goals'
-import { isSoldier, MAX_BEATS, type Battle } from './battle'
+import { isSoldier, MAX_BEATS, type Battle, type Unit } from './battle'
 
 /** Rounds after which a battle still undecided is lost. */
 export const MAX_ROUNDS = 40
 import type { GameEvent } from './combat-event'
 import { shoot } from './attack'
 import { alienAction } from './abilities'
-import { armed, moveSide } from './sides'
+import { armed, moveSide, sentries, sight } from './sides'
 import { tallyOf } from './wound'
 import { thaw } from './stacks'
-import { beginTurn, heroOf, resolve } from './turn'
+import { beginTurn, chargePath, heroOf, resolve } from './turn'
+import { walk } from './pathing'
+import { pounce } from './brawlers'
+import { moved, wound } from './wound'
 import { POWERHOUSE_ARMOR, TURRET_DAMAGE } from './classes'
 import { has, onTile } from './fighters'
 import { fx } from './sources'
-import { wound } from './wound'
 
 /** What the hero's turn ending sets off: a Powerhouse that held still turns Block to Armor; each Turret hits the alien on it. */
 function turnEnds(battle: Battle): GameEvent[] {
@@ -36,7 +38,7 @@ function turnEnds(battle: Battle): GameEvent[] {
   return events
 }
 
-/** The next alien's action on the enemy's turn, each acting once, lowest id first: what its kind does in place of a shot, else a shot. Empty once every alien has acted. */
+/** The next alien's action on the enemy's turn, each acting once, lowest id first: one that charges runs first; then what its kind does in place of a shot, else a shot. Empty once every alien has acted. */
 function alienActs(battle: Battle): GameEvent[] {
   for (const unit of battle.units) {
     if (unit.side !== 'alien' || unit.id <= battle.shooter || !armed(unit)) continue
@@ -46,23 +48,38 @@ function alienActs(battle: Battle): GameEvent[] {
       thaw(battle, unit)
       return [{ type: 'frozen', id: unit.id }]
     }
+    const ran = charge(battle, unit)
+    if (unit.hp <= 0) return ran
     const special = alienAction(battle, unit)
     if (special) {
-      if (special.length === 0) continue
-      return special
+      if (special.length + ran.length === 0) continue
+      return [...ran, ...special]
     }
     battle.actor = unit.id
-    const events = shoot(battle, unit)
+    const shot = shoot(battle, unit)
     battle.actor = null
+    const events = [...ran, ...shot]
     if (events.length === 0) continue
     // An alien unseen gives itself away when it opens fire.
-    if (!unit.revealed) {
+    if (!unit.revealed && shot.length > 0) {
       unit.revealed = true
       events.unshift({ type: 'reveal', units: [{ id: unit.id, x: unit.x, y: unit.y }] })
     }
     return events
   }
   return []
+}
+
+/** A charging alien runs its chargePath, past any sentry. */
+function charge(battle: Battle, unit: Unit): GameEvent[] {
+  const path = chargePath(battle, unit)
+  if (path.length === 0) return []
+  const events = sentries(battle, unit, new Set())
+  if (unit.hp <= 0) return events
+  if (path.length === 1 && onTile(pounce(battle, unit), path[0])) unit.spent.push('pounce')
+  walk(battle, unit, path, events)
+  moved(battle, unit, events)
+  return [...events, ...sight(battle)]
 }
 
 /**

@@ -3,7 +3,7 @@ import { BASE_STATS, FRESH, GRID, type Battle, type Tile, type Unit } from './ba
 import { amount, movesHero } from './cards'
 import { stepBattle } from './combat'
 import type { GameEvent } from './combat-event'
-import { onTile } from './fighters'
+import { charges, onTile } from './fighters'
 import { walks } from './grid'
 import type { Label } from './sources'
 import { heroOf, hitTiles, intents, targetsOf, whyNot, type Intent } from './turn'
@@ -48,7 +48,7 @@ export interface Mark {
   sure: boolean
 }
 
-/** An alien's attack on the hero, for `damage`; for one closing in, from the tile its move ends on. */
+/** An alien's attack on the hero, for `damage`; for one that charges or closes in, from the tile its move ends on. */
 export interface Strike {
   id: number
   damage: number
@@ -267,7 +267,7 @@ function marksOf(battle: Battle, index: number, target: number | null, all: Outc
   return out
 }
 
-const likeIntent = (a: Intent | null, b: Intent | null) => a?.kind === b?.kind && a?.target === b?.target && a?.damage === b?.damage
+const likeIntent = (a: Intent | null, b: Intent | null) => a?.kind === b?.kind && a?.target === b?.target && a?.damage === b?.damage && !a?.from === !b?.from
 
 function intentsOf(battle: Battle, all: Outcome[]): Preview['intents'] {
   return battle.units.filter((u) => u.side === 'alien' && u.revealed).flatMap((u) => {
@@ -280,18 +280,18 @@ function intentsOf(battle: Battle, all: Outcome[]): Preview['intents'] {
   })
 }
 
-const strikesOf = (battle: Battle, hero: Unit): Strike[] => battle.intents.flatMap((i) => (i.kind === 'attack' && i.target === hero.id ? [{ id: i.id, damage: i.damage ?? 0 }] : []))
+const strikesOf = (battle: Battle, hero: Unit): Strike[] => battle.intents.flatMap((i) => (i.kind === 'attack' && i.target === hero.id ? [{ id: i.id, damage: i.damage ?? 0, ...(i.from && { from: i.from }) }] : []))
 
 /**
- * The aliens of `after` with no shot at the hero whose move next round, each in turn as the move stage goes, brings
- * it in reach; on a copy, which it leaves moved.
+ * The aliens of `after` that do not charge, with no shot at the hero, whose move next round, each in turn as the move
+ * stage goes, brings it in reach; on a copy, which it leaves moved.
  */
 function closing(after: Battle): Strike[] {
   const hero = heroOf(after)
   if (!hero) return []
   const before = new Set(strikesOf(after, hero).map((s) => s.id))
   const from = new Map<number, Tile>()
-  for (const alien of after.units.filter((u) => u.side === 'alien' && u.engaged && u.revealed && u.hp > 0 && !before.has(u.id))) {
+  for (const alien of after.units.filter((u) => u.side === 'alien' && u.engaged && u.revealed && u.hp > 0 && !charges(u) && !before.has(u.id))) {
     const path = fightPath(after, alien)
     if (path.length === 0) continue
     walk(after, alien, path, [])

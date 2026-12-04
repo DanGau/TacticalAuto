@@ -213,7 +213,7 @@ const overlap = (a: Box, b: Box, gap: number) =>
 /** Every tile a preview shows something on, and the hero's. */
 export const tilesOf = (battle: Battle, of: Preview): Tile[] => [
   ...battle.units.filter((u) => [...of.strikes, ...of.closing].some((s) => s.id === u.id)),
-  ...of.closing.flatMap((c) => c.from ?? []),
+  ...[...of.strikes, ...of.closing].flatMap((c) => c.from ?? []),
   ...battle.units.filter((u) => (u.side === 'human' && !u.civilian) || of.units.some((f) => f.id === u.id) || of.intents.some((i) => i.id === u.id)),
   ...of.units.flatMap((f) => [...(f.move ? [f.move.to] : []), ...f.strays]),
   ...of.marks,
@@ -233,13 +233,15 @@ export function previewed(s: Stage): { preview: Preview; ghosts: Ghost[]; boards
   }
 }
 
-/** The aliens' answer to the play: a line from each that strikes the hero to where the hero ends; for each closing in, its way to the tile its move ends on, and a fainter line on from there. */
+/** The aliens' answer to the play: a line from each that strikes the hero to where the hero ends, after its run grey if it charges; for each closing in, its way to the tile its move ends on, and a fainter line on from there. */
 function answer(shapes: Shapes, battle: Battle, hero: Unit, of: Preview): void {
   const end = (u: Tile & { id: number }) => of.units.find((f) => f.id === u.id)?.move?.to ?? u
   const at = end(hero)
-  for (const { id } of of.strikes) {
+  for (const { id, from } of of.strikes) {
     const alien = battle.units.find((u) => u.id === id)
-    if (alien) aimLine(shapes, end(alien), at)
+    if (!alien) continue
+    if (from) aimLine(shapes, end(alien), from, COUNT, 0.7)
+    aimLine(shapes, from ?? end(alien), at)
   }
   for (const { id, from } of of.closing) {
     const alien = battle.units.find((u) => u.id === id)

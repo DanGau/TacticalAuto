@@ -4,9 +4,9 @@ Every action the hero takes in a battle is a card, after Slay the Spire [1]. The
 
 ## A round
 
-1. **Move.** The aliens move, then the hero's automatic move.
+1. **Move.** The ranged aliens move, then the hero's automatic move.
 2. **Play.** The hero's Block falls to 0, it gains its Energy and draws to its hand. The player plays cards, then ends the turn. The hand is discarded, but a card with **Retain** stays.
-3. **Enemy.** Each alien acts on its intent, as the board then stands.
+3. **Enemy.** Each alien acts on its intent, as the board then stands; a melee alien runs, then strikes.
 
 The draw pile is the deck, shuffled at the start of a battle. When it runs out, the discard pile is shuffled into it. A card with **Exhaust** leaves the battle once played.
 
@@ -18,7 +18,7 @@ With an alien in the fight, the hero walks toward the nearest tile from which it
 
 Over each engaged alien its intent shows, as in Slay the Spire: **Attack** with the damage it would deal and its target, **Panic** or **Hatch** for a power, or **Move** when it has no shot. Intents read the board as it stands and change as cards move the hero or the aliens. An alien whose target is out of its reach when its turn comes does not attack. So a card that moves the hero out of reach, or knocks an alien away, answers an intent as Block does. A dashed line runs from each alien about to strike the hero to it, and the hero's board shows the total, ⚠.
 
-No alien moves and shoots in one turn: the aliens move at the round's start and act after the hero's turn. So an alien with a shot strikes this turn, and one without moves next round and may strike the turn after. A Turret, Incubator or Hive Node never moves.
+A melee alien charges: on its turn it runs its move and strikes, so it reaches its move plus 1, and its intent says ➜ ⚔ with a grey line of its run. A ranged alien moves at the round's start and shoots after the hero's turn from where it stands, so cover and sight lines answer it. A Turret, Incubator or Hive Node never moves.
 
 ## Playing a card
 
@@ -28,7 +28,7 @@ Picked up, or under the mouse, a card previews on the board what playing it does
 
 ## Moving by card
 
-A card with **Move**, **Jump** or **Retreat** asks for a tile. A Jump leaps to any free tile within N, over units, walls and heights; it counts as a Move, so Vanguard's rule and every "Moved this turn" payoff read it. There is no Dash: a step then a hit is Move. Picked up, it lights each tile it reaches: within its Move or Jump, those from which an attack has a target; within its Retreat, those no nearer the aliens. A tile tapped, or under the mouse, previews the hero there and the aliens' answer: a line from each alien that strikes it this turn, and from each that will move into reach, its way there, its board saying ➜ ⚔ and what it then deals. A second tap plays the card. A Phantom chooses for itself whether to end behind a Marked alien. Bots take the tile best for a shot, or for a Retreat the one the intents deal least.
+A card with **Move**, **Jump** or **Retreat** asks for a tile. A Jump leaps to any free tile within N, over units, walls and heights; it counts as a Move, so Vanguard's rule and every "Moved this turn" payoff read it. There is no Dash: a step then a hit is Move. Picked up, it lights each tile it reaches: within its Move or Jump, those from which an attack has a target; within its Retreat, those no nearer the aliens. A tile tapped, or under the mouse, previews the hero there and the aliens' answer: a line from each alien that strikes it this turn, a charge's run grey, and from each ranged alien that will move into reach, its way there, its board saying ➜ ⚔ and what it then deals. A second tap plays the card. A Phantom chooses for itself whether to end behind a Marked alien. Bots take the tile best for a shot, or for a Retreat the one the intents deal least.
 
 ## Card types
 

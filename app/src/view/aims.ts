@@ -3,7 +3,7 @@ import type { MeshBasicMaterial } from 'three'
 import type { Battle, Tile } from '../core/battle'
 import { awaiting } from '../core/combat'
 import { heroOf } from '../core/turn'
-import { INTENT } from './badges'
+import { COUNT, INTENT } from './badges'
 import { DECAL_LIFT, spot } from './camera'
 import { empty, Shapes, type Point3 } from './shapes'
 import { ACROSS } from './space'
@@ -33,7 +33,7 @@ export function layOver(layer: Stage['aims'], shapes: Shapes): void {
   layer.add(mesh)
 }
 
-/** On the hero's turn, a line from each alien whose intent strikes the hero; its board says for how much. */
+/** On the hero's turn, a line from each alien whose intent strikes the hero; for one that charges, its run grey first. Its board says for how much. */
 export function drawAims(s: Stage, battle: Battle): void {
   const shapes = new Shapes()
   const hero = heroOf(battle)
@@ -41,7 +41,8 @@ export function drawAims(s: Stage, battle: Battle): void {
   s.aimed = on.flatMap((i) => {
     const alien = battle.units.find((u) => u.id === i.id)
     if (!alien) return []
-    aimLine(shapes, alien, hero!)
+    if (i.from) aimLine(shapes, alien, i.from, COUNT, 0.7)
+    aimLine(shapes, i.from ?? alien, hero!)
     return [alien.id]
   })
   layOver(s.aims, shapes)

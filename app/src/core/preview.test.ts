@@ -137,7 +137,7 @@ function matches(p: Preview, before: Battle, index: number, target: number | nul
     expect(then, `${name}: what ${was.id} intends`).toEqual(battle.intents.find((i) => i.id === was.id) ?? null)
   }
   const hero = battle.units.find((u) => u.side === 'human' && !u.civilian)
-  expect(p.strikes, `${name}: who strikes the hero`).toEqual(battle.intents.filter((i) => i.kind === 'attack' && i.target === hero?.id && before.units.some((u) => u.id === i.id && u.revealed)).map((i) => ({ id: i.id, damage: i.damage })))
+  expect(p.strikes, `${name}: who strikes the hero`).toEqual(battle.intents.filter((i) => i.kind === 'attack' && i.target === hero?.id && before.units.some((u) => u.id === i.id && u.revealed)).map((i) => ({ id: i.id, damage: i.damage, ...(i.from && { from: i.from }) })))
   expect(p.energy.then, name).toBe(battle.energy)
   expect(p.drawn, name).toBe(battle.pile.hand.length - before.pile.hand.length + 1)
   const marks = (kind: string) => p.marks.filter((m) => m.kind === kind).map(at).sort()

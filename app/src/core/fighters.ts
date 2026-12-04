@@ -26,6 +26,9 @@ export function nearest<T extends Tile>(units: T[], from: Tile): T | undefined {
 export const has = (unit: Unit, effect: Effect) => unit.effects.includes(effect)
 
 /** The jump and span a unit's ways are found with. */
+/** Whether `unit` is a melee alien that moves and strikes in one turn, the enemy's; others move at the round's start. */
+export const charges = (unit: Unit) => unit.side === 'alien' && unit.stats.range <= 1 && unit.stats.move > 0
+
 export const leap = (unit: Unit): [number, number] => [unit.stats.jump, unit.stats.span]
 
 /** Whether a unit's foes include one with `effect`: a relic, or a soldier's gear, working on the aliens. */

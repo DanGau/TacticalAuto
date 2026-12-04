@@ -6,11 +6,12 @@ import { PROP_BULK } from './terrain'
 import { fx } from './sources'
 import type { GameEvent } from './combat-event'
 import { blocked, distance, onGrid, walks } from './grid'
-import { FIRE_TURNS, has, onTile, shootable } from './fighters'
+import { charges, FIRE_TURNS, has, onTile, shootable } from './fighters'
 import { shoot } from './attack'
 import { FOES, pickFoes } from './foes'
 import { knockback } from './knockback'
-import { bestPath, paths, walk } from './pathing'
+import { bestPath, fightPath, moveOf, paths, walk } from './pathing'
+import { POUNCE_REACH } from './aliens'
 import { canShoot, lineOfSight, odds } from './sight'
 import { chillUnit, kindle, markUnit, ride } from './stacks'
 import { moved, wound } from './wound'
@@ -26,12 +27,13 @@ export const HAND_MAX = 10
 /** The most Aim the hero holds. */
 export const AIM_MAX = 12
 
-/** What an alien will do on its turn, as the board stands: attack `target` for `damage`, use a power, move, or nothing while stunned. */
+/** What an alien will do on its turn, as the board stands: attack `target` for `damage`, from `from` once it charges there; use a power, move, or nothing while stunned. */
 export interface Intent {
   id: number
   kind: 'attack' | 'ability' | 'move' | 'stunned'
   target?: number
   damage?: number
+  from?: Tile
 }
 
 export const heroOf = (battle: Battle) => battle.units.find(isSoldier)
@@ -357,9 +359,35 @@ function go(battle: Battle, hero: Unit, path: Tile[], events: GameEvent[]): void
   events.push(...sight(battle))
 }
 
-/** What each alien in the fight will do on its turn, as the board stands now. */
+/** The way a charging alien runs before it strikes on the enemy's turn: none while it has a target in reach, else its move toward one. */
+export function chargePath(battle: Battle, alien: Unit): Tile[] {
+  if (!charges(alien) || alien.surprised > 0 || alien.panicked || alien.frozen) return []
+  const humans = battle.units.filter((u) => u.side === 'human' && !u.cloaked)
+  return humans.some((u) => canShoot(battle, alien, u, Math.max(1, alien.stats.range))) ? [] : fightPath(battle, alien)
+}
+
+/** Whether a human stands where `alien`'s charge might reach: no further than its stride, or a leaper's pounce, and 1. */
+function within(battle: Battle, alien: Unit): boolean {
+  const reach = Math.max(moveOf(alien) * (1 + alien.stats.span), alien.kind === 'leaper' && !alien.spent.includes('pounce') ? POUNCE_REACH : 0) + 1
+  return battle.units.some((u) => u.side === 'human' && distance(u, alien) <= reach)
+}
+
+/** What each alien in the fight will do on its turn, as the board stands now: those that charge run first, lowest id first, as they will; one too far to reach a human only moves. */
 export function intents(battle: Battle): Intent[] {
-  return battle.units.filter((u) => u.side === 'alien' && u.engaged && u.revealed).map((u) => intentOf(battle, u))
+  const back: [Unit, Tile][] = []
+  const out: Intent[] = []
+  for (const u of battle.units.filter((u) => u.side === 'alien' && u.engaged && u.hp > 0)) {
+    const end = (within(battle, u) ? chargePath(battle, u) : []).at(-1)
+    if (end) {
+      back.push([u, { x: u.x, y: u.y }])
+      Object.assign(u, end)
+    }
+    if (!u.revealed) continue
+    const intent = intentOf(battle, u)
+    out.push(end && intent.kind === 'attack' ? { ...intent, from: { ...end } } : intent)
+  }
+  for (const [u, at] of back) Object.assign(u, at)
+  return out
 }
 
 function intentOf(battle: Battle, alien: Unit): Intent {
