@@ -1,9 +1,8 @@
-// Marks on the ground and over it: landing, goals and their fences, acid and fire, fog, and glows of unfound aliens.
+// Marks on the ground and over it: goals and their fences, acid and fire, fog, and glows of unfound aliens.
 import { type Group, type Mesh, type MeshBasicMaterial, type Object3D, Sprite as Billboard, type SpriteMaterial } from 'three'
-import { ENTRY_RADIUS, GRID, type Battle, type Tile } from '../core/battle'
+import { GRID, type Battle, type Tile } from '../core/battle'
 import { UPLINK_REACH } from '../core/fighters'
 import { EXTRACT_REACH } from '../core/goals'
-import { ARENA_KINDS, featureOf } from '../core/arena-kinds'
 import { visibleTiles } from '../core/sight'
 import { drawAims } from './aims'
 import { DECAL_LIFT, spot } from './camera'
@@ -43,7 +42,7 @@ const ring = (shapes: Shapes, x: number, y: number, color: number, width: number
   for (let i = 0; i < 4; i++) shapes.band(c[i], c[(i + 1) % 4], w, color, alpha)
 }
 
-/** Before the landing: tints and names it, and names those the mission turns on. */
+/** Names and fences the zones in play, and marks the downed and the surprised. */
 export function drawMarks(s: Stage, battle: Battle): void {
   const tint = new Shapes()
   const marks: Label[] = (s.marks = [])
@@ -54,30 +53,10 @@ export function drawMarks(s: Stage, battle: Battle): void {
   for (const u of battle.units) {
     if (u.surprised && s.sprites.has(u.id) && (!s.seen || s.seen[u.y * GRID + u.x])) marks.push(label('❗ SURPRISED', u, COLOR.crit, 16))
   }
-  if (battle.phase === 'deploy') {
-    if (!s.briefing && battle.entry) {
-      const zone = battle.entry
-      {
-        for (let y = zone.y - ENTRY_RADIUS; y <= zone.y + ENTRY_RADIUS; y++) {
-          for (let x = zone.x - ENTRY_RADIUS; x <= zone.x + ENTRY_RADIUS; x++) {
-            if (y >= 0 && x >= 0 && y < GRID && x < GRID && battle.ground[y * GRID + x] !== 'void') diamond(tint, x, y, COLOR.zoneHover, 0.8)
-          }
-        }
-        // The ground's feature, named where it lies.
-        const feature = featureOf(battle)
-        if (feature) marks.push(label(`${ARENA_KINDS[battle.arenaKind].icon} ${ARENA_KINDS[battle.arenaKind].name.toUpperCase()}`, feature, COLOR.uplink, 22))
-        marks.push(label('⬇ WAY IN', zone, 0xffffff, 26))
-        if (battle.goal === 'rescue') marks.push(label('🆘 CIVILIANS', battle.objective, COLOR.uplink, 28))
-      }
-    }
-    // Those the mission turns on are named; every other alien speaks for itself.
-    for (const u of battle.units.filter((a) => a.side === 'alien' && (a.target || a.boss))) marks.push(label(!u.boss ? '🎯 COMMANDER' : battle.goal === 'ambush' ? 'THE HUNTER' : battle.place === 'hive' ? 'THE SOURCE' : 'GUARDIAN', u, COLOR.contact, 20))
-  }
   lay(s.zones, tint)
   drawAims(s, battle)
-  // A fence rings each zone in play: the landing, the uplink to hold, the way out.
+  // A fence rings each zone in play: the uplink to hold, the way out.
   const rings: [Tile, number, number][] = []
-  if (battle.phase === 'deploy' && !s.briefing && battle.entry) rings.push([battle.entry, ENTRY_RADIUS, COLOR.zoneHover])
   if (battle.uplink) rings.push([battle.uplink, UPLINK_REACH, COLOR.uplink])
   if (battle.extract) rings.push([battle.extract, EXTRACT_REACH, COLOR.extract])
   const next = new Map<string, ReturnType<typeof fence>>()
@@ -117,7 +96,7 @@ function dim(node: Object3D, tint: number): void {
 /** Darkens every tile no soldier sees, and whatever stands on it. Before the landing nothing is fogged. */
 export function drawFog(s: Stage, battle: Battle, snap = false): void {
   const shapes = new Shapes()
-  const seen = (s.seen = battle.phase === 'deploy' ? null : visibleTiles(battle))
+  const seen = (s.seen = visibleTiles(battle))
   const tint = (tile: number) => (!seen || seen[tile] ? 0xffffff : COLOR.dim)
   seen?.forEach((lit, i) => {
     if (!lit && battle.ground[i] !== 'void') diamond(shapes, i % GRID, Math.floor(i / GRID), COLOR.fog, 0.55, DECAL_LIFT * 3)

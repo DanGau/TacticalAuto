@@ -36,7 +36,6 @@ function battle(seed: number, leg: number, rung: number, challenge: ChallengeId,
   legOf(run).path = Array<number>(run.stop).fill(-1)
   road(run, [stop])
   apply(run, { type: 'advance' })
-  apply(run, { type: 'enter' })
   let clock = { next: 0, done: 0 }
   while ((run.phase as Run['phase']) === 'battle') {
     if (awaiting(run.battle!)) apply(run, bestPlay(run.battle!, true))

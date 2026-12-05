@@ -3,7 +3,7 @@ import { apply } from './apply'
 import { alienStats } from './aliens'
 import { type Battle, type Effect, type Tile, type Unit } from './battle'
 import { reshaped } from './grid'
-import { begun, enterAt } from './roads'
+import { begun } from './roads'
 import { stepBattle } from './combat'
 import type { GameEvent } from './combat-event'
 
@@ -12,7 +12,6 @@ export function arena(effects: Effect[], spots: Tile[]): { battle: Battle; hero:
   const run = begun(1)
   apply(run, { type: 'go', index: 1 })
   apply(run, { type: 'advance' })
-  enterAt(run)
   const battle = run.battle!
   Object.assign(battle, { goal: 'cross', uplink: null, extract: null, quarry: false, waves: [], twist: null, deadline: null, opening: false, phase: 'battle' })
   battle.ground.fill('pavement')

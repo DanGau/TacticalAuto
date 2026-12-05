@@ -43,10 +43,11 @@ export function planEntry(battle: Battle): void {
   battle.entry = best?.tile ?? openNear(battle, battle.approach)
 }
 
-/** The hero lands, and the battle begins. What it sets off lands as the first beat; see opening. */
+/** The hero lands, and the battle begins. What it sets off lands as the first beat; see opening. An ambush catches the hero with no landing to make. */
 export function land(battle: Battle): void {
   const at = battle.entry!
-  deploy(battle, at)
+  put(battle, at)
+  if (battle.goal === 'ambush') return
   if (battle.challenge && CHALLENGES[battle.challenge].volley) for (const u of battle.units) if (u.side === 'alien') u.engaged = true
   const team = battle.units.filter(isSoldier)
   const held = (effect: Effect) => team.some((u) => has(u, effect))
@@ -59,12 +60,11 @@ export function land(battle: Battle): void {
   if (held('entryWall')) for (const soldier of team) barricade(battle, soldier)
 }
 
-/** Puts the heroes down on the free tiles nearest `at` and begins the battle, the cluster nearest engaging. */
-export function deploy(battle: Battle, at: Tile): void {
+/** Puts the heroes down on the free tiles nearest `at`, the cluster nearest engaging. */
+function put(battle: Battle, at: Tile): void {
   const tiles = freeTilesNear(battle, at, battle.reserve.length)
   battle.reserve.forEach((soldier, i) => battle.units.push(soldierUnit(battle, soldier, tiles[i])))
   battle.reserve = []
-  battle.phase = 'battle'
   battle.opening = true
   engageNearest(battle, [at])
 }

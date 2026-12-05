@@ -69,7 +69,7 @@ export function createLog(): { add(run: Run, events: GameEvent[]): void } {
   return {
     add(run, events) {
       const battle = run.battle
-      panel.hidden = run.phase !== 'battle' || !battle || battle.phase === 'deploy'
+      panel.hidden = run.phase !== 'battle' || !battle
       if (!battle) return
       if (battle !== shown) {
         shown = battle

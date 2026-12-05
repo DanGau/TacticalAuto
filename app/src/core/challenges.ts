@@ -4,7 +4,7 @@ import type { Stats } from './battle'
 import type { Goal } from './goals'
 import { randomInt } from './rng'
 
-/** What a battle tests. It shapes the ground and the aliens, and shows on the Flight map and the deploy screen. */
+/** What a battle tests. It shapes the ground and the aliens, and shows on the Flight map and the battle's status line. */
 export type ChallengeId = 'slog' | 'firingLine' | 'ironWall' | 'swarm' | 'scattered' | 'bigOne' | 'killBox'
 
 /**

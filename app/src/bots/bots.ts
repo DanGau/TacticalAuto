@@ -128,7 +128,7 @@ const play =
   (run, rng) => {
     if (run.phase === 'reward') return reward(run, rng, PICKS[pick])
     if (run.phase === 'select') return { type: 'hero', index: 0 }
-    if (run.phase === 'battle') return run.battle!.phase === 'deploy' ? { type: 'enter' } : bestPlay(run.battle!, false)
+    if (run.phase === 'battle') return bestPlay(run.battle!, false)
     if (run.phase === 'shop') return build ? shop(run) : { type: 'leave' }
     if (run.phase === 'event') return { type: 'choose', index: events === 'bold' ? takeable(run)[0] : takeable(run).at(-1)! }
     const wanted = heroHealth(run) < HURT ? 'safe' : typeof risk === 'function' ? risk(run) : risk
@@ -146,7 +146,7 @@ const play =
 const randomBot: Bot = (run, rng) => {
   if (run.phase === 'reward') return reward(run, rng, PICKS.random)
   if (run.phase === 'select') return { type: 'hero', index: randomInt(rng, run.candidates.length) }
-  if (run.phase === 'battle') return run.battle!.phase === 'deploy' ? { type: 'enter' } : randomPlay(run.battle!, rng)
+  if (run.phase === 'battle') return randomPlay(run.battle!, rng)
   if (run.phase === 'event') return { type: 'choose', index: takeable(run)[randomInt(rng, takeable(run).length)] }
   if (run.phase === 'shop') {
     const options = affordable(run)

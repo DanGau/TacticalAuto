@@ -4,7 +4,7 @@ import { type Battle } from './battle'
 import { amount, CARDS, STRIKES } from './cards'
 import { awaiting, stepBattle } from './combat'
 import { distance } from './grid'
-import { begun, enterAt } from './roads'
+import { begun } from './roads'
 import { current } from './run'
 import { type Run } from './run-state'
 import { destinations, DRAW, ENERGY, heroOf, intents, quiet, QUIET_GAP, targetsOf, threatAt, whyNot } from './turn'
@@ -20,7 +20,6 @@ function turn(seed: number): { run: Run; battle: Battle } {
   apply(run, { type: 'go', index: 1 })
   current(run)!.stop!.goal = 'cross'
   apply(run, { type: 'advance' })
-  enterAt(run)
   const battle = run.battle!
   while (!awaiting(battle)) stepBattle(battle)
   return { run, battle }

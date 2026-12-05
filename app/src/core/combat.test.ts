@@ -1,6 +1,6 @@
 import { current } from './run'
 import { expect, test } from 'vitest'
-import { enterAt, begun } from './roads'
+import { begun } from './roads'
 import { apply } from './apply'
 import { GRID, isSoldier, type Battle } from './battle'
 import { beat } from './roads'
@@ -19,7 +19,6 @@ function battle(seed: number): Battle {
   apply(run, { type: 'go', index: 1 })
   current(run)!.stop!.goal = 'cross'
   apply(run, { type: 'advance' })
-  enterAt(run)
   // The hero fights the aliens here, not makes for the extraction zone.
   run.battle!.extract = null
   return run.battle!

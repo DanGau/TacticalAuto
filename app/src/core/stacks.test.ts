@@ -28,9 +28,9 @@ test('every battle of a run starts with no stacks, counts or battle bonuses', ()
         fight(run)
         continue
       }
-      const deploying = run.phase === 'battle' && run.battle!.phase === 'deploy'
+      const was = run.battle
       expect(apply(run, bots.strategic(run, rng)).ok).toBe(true)
-      if (!deploying) continue
+      if (run.phase !== 'battle' || run.battle === was) continue
       fights++
       const battle = run.battle!
       for (const u of battle.units) {
@@ -114,7 +114,6 @@ test('Unbroken Line: every STREAK_FIGHTS fights in a row won pay more', () => {
     run.phase = 'overworld'
     apply(run, { type: 'go', index: 1 })
     apply(run, { type: 'advance' })
-    apply(run, { type: 'enter' })
     Object.assign(run.battle!, { phase: 'over', winner: 'human' })
     endBattle(run)
     pays.push(run.report!.supplies)

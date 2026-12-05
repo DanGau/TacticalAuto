@@ -24,7 +24,6 @@ export const COLOR = {
   alien: 0x7ddc5a,
   boss: 0xc77dff,
   zone: 0x2f6fb0,
-  zoneHover: 0x4d9be6,
   fog: 0x05070b,
   /** Glow under an alien the hero hasn't found, so the player sees trouble coming. */
   lurk: 0xff3030,

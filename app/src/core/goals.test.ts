@@ -8,7 +8,7 @@ import { CIVILIAN_SUPPLIES, CIVILIANS, CIVILIANS_PER_THREAT, HOLD_ROUNDS, RESCUE
 import { GRID, isSoldier } from './battle'
 import { freeTilesNear, walkingDistances } from './grid'
 import { distance } from './grid'
-import { road, enterAt, begun } from './roads'
+import { road, begun } from './roads'
 import { type Run } from './run-state'
 import { endBattle } from './debrief'
 import { RISKS } from './missions'
@@ -36,7 +36,6 @@ test('a hold sets its uplink at the objective, the landing at the far end; held,
   expect(battle.uplink).toEqual(battle.objective)
   expect(Math.hypot(battle.entry!.x - battle.uplink!.x, battle.entry!.y - battle.uplink!.y)).toBeGreaterThanOrEqual(22)
   expect(battle.waves.length).toBeGreaterThan(0)
-  enterAt(run)
   battle.held = HOLD_ROUNDS
   beat(battle)
   expect(battle.winner).toBe('human')
@@ -48,7 +47,6 @@ test('a crossing is won once the hero reaches the extraction zone at the objecti
   const run = before('cross')
   const battle = run.battle!
   expect(battle.extract).toEqual(battle.objective)
-  enterAt(run)
   const soldier = battle.units.find(isSoldier)!
   Object.assign(soldier, freeTilesNear(battle, battle.extract!, 3)[1])
   while (battle.phase === 'battle' && battle.beat < 20) beat(battle)
@@ -58,7 +56,6 @@ test('a crossing is won once the hero reaches the extraction zone at the objecti
 
 test('a rescue pays supplies for each civilian saved or alive', () => {
   const rescue = before('rescue')
-  enterAt(rescue)
   expect(rescue.battle!.units.filter((u) => u.civilian)).toHaveLength(CIVILIANS)
   const supplies = rescue.supplies
   // One civilian is lost.
@@ -75,7 +72,6 @@ test('a rescue pays supplies for each civilian saved or alive', () => {
 test('a rescue is won, and pays, only with more than RESCUE_QUORUM civilians saved', () => {
   for (const saved of [RESCUE_QUORUM, RESCUE_QUORUM + 1]) {
     const run = before('rescue')
-    enterAt(run)
     const battle = run.battle!
     battle.units = battle.units.filter((u) => !u.civilian)
     battle.saved = saved
@@ -91,7 +87,6 @@ test('a rescue is won, and pays, only with more than RESCUE_QUORUM civilians sav
 function terror(seed: number): Run {
   const run = before('rescue')
   run.battle!.rng = seed
-  enterAt(run)
   for (const s of run.battle!.units.filter(isSoldier)) Object.assign(s, freeTilesNear(run.battle!, run.battle!.objective, 9)[8], { rooted: 999, ability: null, effects: [], hp: 500, spent: ['throw', 'throw', 'throw'], stats: { ...s.stats, damage: 0, hp: 500 } })
   return run
 }
@@ -123,7 +118,6 @@ test("a rescue's civilians stay put", () => {
 
 test('on a rescue a soldier makes for the alien nearest a civilian, and with none near one, for the nearest civilian', () => {
   const run = before('rescue')
-  enterAt(run)
   const battle = run.battle!
   const soldier = battle.units.find(isSoldier)!
   const alien = battle.units.find((u) => u.side === 'alien')!
@@ -171,7 +165,6 @@ test('on a rescue soldiers reach civilians to get them out', () => {
   for (let seed = 1; seed <= 6; seed++) {
     const run = before('rescue')
     run.battle!.rng = seed
-    enterAt(run)
     const battle = run.battle!
     // Only the harvesters, sighted, so a lone soldier lives long enough; the hero already across.
     battle.units = battle.units.filter((u) => u.side !== 'alien' || u.kind === 'harvester')
@@ -185,7 +178,6 @@ test('on a rescue soldiers reach civilians to get them out', () => {
 
 test('left-behind civilians on a lost rescue add threat', () => {
   const run = before('rescue')
-  enterAt(run)
   const battle = run.battle!
   const threat = run.threat
   battle.winner = 'alien'
@@ -196,7 +188,6 @@ test('left-behind civilians on a lost rescue add threat', () => {
 test('no one shot kills a commander from full health; brought low, it blinks away', () => {
   const run = before('assassinate')
   const battle = run.battle!
-  enterAt(run)
   const commander = battle.units.find((u) => u.target)!
   // An landing's impact would hurt it first.
   battle.opening = false
@@ -216,7 +207,6 @@ test('no one shot kills a commander from full health; brought low, it blinks awa
 function gettingOut(goal: Goal) {
   const run = before(goal)
   const battle = run.battle!
-  enterAt(run)
   const soldier = battle.units.find(isSoldier)!
   battle.units = battle.units.filter((u) => u.side !== 'alien')
   battle.waves = []

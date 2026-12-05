@@ -1,27 +1,29 @@
 import { freeTilesNear } from './grid'
 import { expect, test } from 'vitest'
 import { apply } from './apply'
-import { CHARGE_REACH } from './landing'
+import { CHARGE_REACH, land } from './landing'
+import { isSoldier } from './battle'
 import { distance } from './grid'
-import { createRun, current } from './run'
+import { createRun, current, reserveOf } from './run'
 import { type Run } from './run-state'
 import { offerable, RELIC_OFFERS, REQUIRES, type RelicId } from './relics'
 import { offerRelics } from './debrief'
 import { takeRelic } from './rewards'
-import { begun, enterAt } from './roads'
+import { begun } from './roads'
 
-/** A run of `seed` entering a crossing with `relics`. */
+/** A run of `seed` landed again in a crossing with `relics`, an alien moved within the charges' reach first. */
 function landed(relics: RelicId[], seed = 1): Run {
   const run = begun(seed)
   run.relics = relics
   apply(run, { type: 'go', index: 1 })
   current(run)!.stop!.goal = 'cross'
   apply(run, { type: 'advance' })
-  const { entry, units } = run.battle!
-  // Some alien stands within the charges' reach.
-  const [tile] = freeTilesNear(run.battle!, entry!, 20).slice(-1)
-  Object.assign(units.find((u) => u.side === 'alien')!, tile)
-  enterAt(run)
+  const battle = run.battle!
+  battle.units = battle.units.filter((u) => !isSoldier(u))
+  battle.reserve = [reserveOf(run)]
+  const [tile] = freeTilesNear(battle, battle.entry!, 20).slice(-1)
+  Object.assign(battle.units.find((u) => u.side === 'alien')!, tile)
+  land(battle)
   return run
 }
 

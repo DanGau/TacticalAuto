@@ -1,5 +1,4 @@
 // The player's actions, checked and applied to the run: the only way a player changes state.
-import { land } from './landing'
 import { CARDS } from './cards'
 import { arrive, MEDKIT, depart, EVENTS, RELIC_PRICE } from './events'
 import { advance, choose, current, go, nextStop, ways } from './run'
@@ -37,8 +36,6 @@ export type Action =
   | { type: 'go'; index: number }
   /** Overworld: travel to the next stop. */
   | { type: 'advance' }
-  /** Deploy phase: land, and begin. */
-  | { type: 'enter' }
   /** Battle, on the hero's turn: play the card at `index` of the hand, at the alien `target` if it is aimed, moving the hero to `to` if it moves it. */
   | { type: 'play'; index: number; target: number | null; to?: Tile | null }
   /** Battle, on the hero's turn: end it. */
@@ -77,12 +74,6 @@ export function apply(run: Run, action: Action): Result {
     return ok
   }
   if (run.phase === 'select') return no('choose a hero first')
-  if (action.type === 'enter') {
-    const battle = run.battle
-    if (run.phase !== 'battle' || !battle || battle.phase !== 'deploy') return no('not entering')
-    land(battle)
-    return ok
-  }
   if (action.type === 'halt') {
     if (run.phase !== 'battle' || !run.battle?.advancing) return no('not advancing')
     run.battle.halted = true

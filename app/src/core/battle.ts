@@ -98,8 +98,6 @@ export const PHOENIX_HEALTH = 5
 /** Own turns a cloak lasts unbroken, and the damage an attack out of cloak adds. */
 export const CLOAK_TURNS = 2
 export const CLOAK_DAMAGE = 3
-/** Tiles around an landing that are marked as it, and that its hero comes in on. */
-export const ENTRY_RADIUS = 2
 /** How near a soldier comes to an alien waiting its turn before its cluster engages. */
 export const ENGAGE_REACH = 5
 
@@ -312,7 +310,7 @@ export interface Battle {
   marching: number | null
   /** Calls to stepBattle so far. */
   beat: number
-  phase: 'deploy' | 'battle' | 'over'
+  phase: 'battle' | 'over'
   /** The side whose turn it is. */
   turn: Side
   /** A round: each side moves, the aliens first; the hero plays cards; then each alien acts. */

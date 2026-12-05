@@ -7,10 +7,10 @@ import { distance, edgeDepths, freeTilesNear, nearestAlien } from './grid'
 import type { Goal } from './goals'
 import { current } from './run'
 import { type Run } from './run-state'
-import { begun, enterAt, road } from './roads'
+import { begun, road } from './roads'
 import { RALLY_EVERY, rally } from './upkeep'
 
-/** A run about to make its landing in its first battle, of `goal`. */
+/** A run in its first battle, of `goal`, the hero landed. */
 function entering(seed = 1, goal: Goal = 'cross'): Run & { battle: Battle } {
   const run = begun(seed)
   apply(run, { type: 'go', index: 1 })
@@ -19,11 +19,11 @@ function entering(seed = 1, goal: Goal = 'cross'): Run & { battle: Battle } {
   return run as Run & { battle: Battle }
 }
 
-test('a battle stages one landing, by the fight, with every alien but burrowers in sight and none yet engaged', () => {
+test('a battle stages one landing, by the fight, with every alien but burrowers in sight', () => {
   for (let seed = 1; seed <= 8; seed++) {
     const { battle } = entering(seed)
     expect(distance(battle.entry!, battle.arena)).toBeLessThanOrEqual(battle.arena.reach + 8)
-    for (const alien of battle.units.filter((u) => u.side === 'alien')) expect(alien).toMatchObject({ engaged: false, revealed: alien.kind !== 'burrower' })
+    for (const alien of battle.units.filter((u) => u.side === 'alien')) expect(alien.revealed).toBe(alien.kind !== 'burrower')
   }
 })
 
@@ -51,10 +51,9 @@ test('the arena and every landing lie inside the map, clear of its edge', () => 
   }
 })
 
-test('entering puts the whole heroes down by the landing and engages only the cluster nearest', () => {
+test('the landing puts the whole heroes down by the landing and engages only the cluster nearest', () => {
   const run = entering()
   const at = run.battle.entry!
-  expect(enterAt(run)).toEqual({ ok: true })
   const heroes = run.battle.units.filter(isSoldier)
   expect(heroes).toHaveLength(1)
   for (const unit of heroes) expect(distance(unit, at)).toBeLessThanOrEqual(3)
@@ -69,7 +68,6 @@ test('with nobody left fighting, the next cluster comes whole after RALLY_EVERY 
   apply(run, { type: 'go', index: 1 })
   road(run, [{ kind: 'battle', risk: 'standard', goal: 'cross', terrain: 'town', challenge: null, twist: null, aliens: Array.from({ length: 12 }, () => 'trooper' as const) }])
   apply(run, { type: 'advance' })
-  enterAt(run)
   const battle = run.battle!
   battle.units = battle.units.filter((u) => u.side !== 'alien' || !u.engaged)
   const waiting = () => battle.units.filter((u) => u.side === 'alien' && !u.engaged)
@@ -92,7 +90,6 @@ test('Surprise Drop catches the aliens nearest as the hero lands', () => {
   apply(run, { type: 'advance' })
   const battle = run.battle!
   const near = nearestAlien(battle, battle.entry!)!
-  enterAt(run)
   expect(near.surprised).toBeGreaterThanOrEqual(1)
 })
 
@@ -100,7 +97,6 @@ test('every flow ends with nothing to choose: bots play each goal to a winner, u
   for (const goal of ['cross', 'hold', 'rescue', 'assassinate'] as Goal[]) {
     for (let seed = 1; seed <= 3; seed++) {
       const run = entering(seed, goal)
-      apply(run, { type: 'enter' })
       // Heroes that never move, already across: rally and waves must still settle it.
       for (const u of run.battle.units.filter(isSoldier)) Object.assign(u, freeTilesNear(run.battle, run.battle.objective, 12)[11], { stats: { ...u.stats, move: 0, range: 0 } })
       while (run.battle.phase === 'battle') beat(run.battle)

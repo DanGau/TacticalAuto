@@ -7,7 +7,7 @@ import { PROP_BULK, type TerrainKind, type Locale } from './terrain'
 import { flowOf, type Goal, CIVILIANS, CIVILIAN_HP } from './goals'
 import { generateTerrain } from './terrain-gen'
 import type { Twist } from './twists'
-import { deploy, planEntry } from './landing'
+import { land, planEntry } from './landing'
 import { ARENA_REACH, designEncounter } from './encounter'
 import { deadlineFor, sentries, type ChallengeId } from './challenges'
 import { pickArenaKind } from './arena-kinds'
@@ -82,9 +82,9 @@ const FLOOD_POSTED = 1 / 3
 export const CIVILIAN_CLEARANCE = 4
 
 /**
- * A battle awaiting the hero's landing, its encounter designed as one piece: see designEncounter. A flood keeps most
+ * A battle begun with the hero landed, its encounter designed as one piece: see designEncounter. A flood keeps most
  * of its aliens back as waves; a rescue's civilians huddle at the objective. A crossing's and an ambush's
- * objective is the extraction zone. An ambush has no deploy screen: the hero is down at once.
+ * objective is the extraction zone.
  */
 export function createBattle(seed: number, kind: TerrainKind, aliens: Alien[], reserve: Reserve[], goal: Goal = 'cross', twist: Twist | null = null, place?: Locale, challenge: ChallengeId | null = null): Battle {
   const holder = { rng: seed }
@@ -97,7 +97,7 @@ export function createBattle(seed: number, kind: TerrainKind, aliens: Alien[], r
     flow: flowOf(goal, challenge),
     waves: [],
     beat: 0,
-    phase: 'deploy',
+    phase: 'battle',
     turn: 'alien',
     stage: 'move',
     shooter: 0,
@@ -167,7 +167,7 @@ export function createBattle(seed: number, kind: TerrainKind, aliens: Alien[], r
   }
   planEntry(battle)
   battle.pois.push(landingPoi(battle))
-  if (goal === 'ambush') deploy(battle, battle.entry!)
+  land(battle)
   const move = Math.max(...reserve.map((s) => s.stats.move))
   if (battle.deadline !== null) battle.deadline = deadlineFor(walkingDistances(battle, battle.objective)[battle.entry!.y * GRID + battle.entry!.x], move, posted.length)
   return battle

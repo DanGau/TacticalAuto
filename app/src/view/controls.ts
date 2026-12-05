@@ -13,8 +13,8 @@ const NOTCH = 1.15
 /** How much closer than the closest framing the player may zoom. */
 const NEAREST = 3
 
-/** Wires the camera to the canvas and the keys. `home` is the framing of what is in play at turn `yaw`; `turned` hears a quarter turn. Returns a switch for the keys, on in battle. */
-export function installControls(s: Stage, home: (yaw: number) => Camera, turned: (yaw: number) => void): (live: boolean) => void {
+/** Wires the camera to the canvas and the keys. `home` is the framing of what is in play at turn `yaw`. Returns a switch for the keys, on in battle. */
+export function installControls(s: Stage, home: (yaw: number) => Camera): (live: boolean) => void {
   const { canvas } = s
   canvas.style.touchAction = 'none'
   const pointers = new Map<number, { x: number; y: number }>()
@@ -87,7 +87,6 @@ export function installControls(s: Stage, home: (yaw: number) => Camera, turned:
   const turn = (by: number) => {
     if (!still(s.camera)) return
     const yaw = settled(s.camera.yaw) + by * (Math.PI / 2)
-    turned(yaw)
     grab()
     void s.follow({ ...s.camera, yaw }, TURN_MS).then(letGo)
   }

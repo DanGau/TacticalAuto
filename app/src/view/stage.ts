@@ -1,6 +1,6 @@
 // The stage every part of the view draws on: the scene and its layers, the camera and its glides, the frame loop, and what is on screen.
 import { ColorManagement, Fog, Group, LinearSRGBColorSpace, type Mesh, PerspectiveCamera, Scene, type Sprite as Billboard, type Object3D, Vector3, WebGLRenderer } from 'three'
-import { ENTRY_RADIUS, GRID, type Battle, type Tile } from '../core/battle'
+import { GRID, type Battle, type Tile } from '../core/battle'
 import { aim, axes, clamped, FIT, framing, HAZE_REACH, HEIGHT, picture, settled, spot, WIDTH, type Camera } from './camera'
 import { RISE_MS, type fence } from './fences'
 import { COLOR, NIGHT } from './palette'
@@ -121,8 +121,6 @@ export class Stage {
   camera = aim({ x: 0, y: 0 }, FIT)
   /** Screen pixels the picture is jolted by, as a blow lands. */
   readonly jolt = { x: 0, y: 0 }
-  /** Whether the briefing is under way, so the landing are hidden. */
-  briefing = false
   /** The camera's glide under way; a new one takes over from wherever the camera is, so two never fight over it. */
   glides = 0
   /** Until when, by `performance.now`, glides that follow the action leave the camera alone: the player is moving it. */
@@ -258,9 +256,6 @@ export class Stage {
     const step = ms / FADE_MS
     const toward = (fade: { value: number }, target: number) => (fade.value = fade.value < target ? Math.min(target, fade.value + step) : Math.max(target, fade.value - step))
     const keys = [...this.sprites.values()].map((s) => ({ x: Math.round(s.tile.x), y: Math.round(s.tile.y) }))
-    // Before the hero goes in, the landing shows whole.
-    if (shown?.phase === 'deploy' && !this.briefing && shown.entry)
-      for (const at of [shown.entry]) for (let dy = -ENTRY_RADIUS; dy <= ENTRY_RADIUS; dy++) for (let dx = -ENTRY_RADIUS; dx <= ENTRY_RADIUS; dx++) keys.push({ x: at.x + dx, y: at.y + dy })
     const under = new Set(keys.map((k) => k.y * GRID + k.x))
     const arena = shown?.arena
     for (const roof of this.roofs) {

@@ -40,7 +40,7 @@ import { STOP_THREAT } from './progress'
 import { THREAT_MAX } from './progress'
 import { LEG_STOPS } from './progress'
 import { REST_COLUMNS } from './progress'
-import { atKey, road, enterAt, begun } from './roads'
+import { atKey, road, begun } from './roads'
 import { RELICS } from './relics'
 import { CARDS } from './cards'
 import { OFFERS } from './deck'
@@ -83,8 +83,6 @@ function onward(run: Run): void {
 function fight(run: Run, winner: Side): void {
   onward(run)
   apply(run, { type: 'advance' })
-  // Clear of Danger Close, which costs threat.
-  if (run.battle!.phase === 'deploy') enterAt(run)
   const battle = run.battle!
   for (const u of battle.units.filter((u) => isSoldier(u) && winner === 'alien')) battle.downed.push({ soldier: u.soldier!, x: u.x, y: u.y })
   battle.units = battle.units.filter((u) => u.side === winner)
@@ -206,7 +204,6 @@ test('the hero keeps its health between battles and heals nothing on the road', 
   const hero = run.hero
   const most = soldierStats(run, hero).hp
   apply(run, { type: 'advance' })
-  enterAt(run)
   const battle = run.battle!
   battle.units.find((u) => u.soldier === hero.id)!.hp = 3
   battle.units = battle.units.filter((u) => u.side === 'human')
@@ -217,7 +214,7 @@ test('the hero keeps its health between battles and heals nothing on the road', 
   expect(run.report!.hero).toMatchObject({ hp: 3, maxHp: most })
   onward(run)
   apply(run, { type: 'advance' })
-  expect(run.battle!.reserve[0].hp).toBe(3)
+  expect(run.battle!.units.find(isSoldier)!.hp).toBe(3)
 })
 
 test('every stop in a rest column is a safehouse, and no other is', () => {
@@ -464,7 +461,6 @@ test("a soldier lands with its stance, its class's rule and the effects of its g
   run.hero.gear = { id: 0, rarity: 'rare', name: 'Seeking Rifle', weapon: 'rifle', stats: {}, effect: 'tracer' }
   run.relics = ['capacitor']
   apply(run, { type: 'advance' })
-  enterAt(run)
   const [unit] = run.battle!.units.filter(isSoldier)
   expect(unit).toMatchObject({ stance: 'anchor', effects: ['heavy', 'tracer', 'opener'] })
   expect(unit.hp).toBe(soldierStats(run, run.hero).hp)

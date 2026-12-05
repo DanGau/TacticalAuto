@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest'
-import { enterAt, begun } from './roads'
+import { begun } from './roads'
 import { apply } from './apply'
 import { isSoldier, type Battle } from './battle'
 import { bulkAt } from './grid'
 import { current } from './run'
 import { type Run } from './run-state'
 
-/** A run about to make its landing for its first battle. */
+/** A run in its first battle. */
 function entering(seed = 1): Run & { battle: Battle } {
   const run = begun(seed)
   apply(run, { type: 'go', index: 1 })
@@ -15,9 +15,8 @@ function entering(seed = 1): Run & { battle: Battle } {
   return run as Run & { battle: Battle }
 }
 
-test('entering puts the hero on an open tile and begins the battle', () => {
+test('a battle begins with the hero landed on an open tile', () => {
   const run = entering()
-  expect(enterAt(run)).toEqual({ ok: true })
   const heroes = run.battle.units.filter(isSoldier)
   expect(heroes.map((u) => u.soldier)).toEqual([run.hero.id])
   expect(bulkAt(run.battle, heroes[0].x, heroes[0].y)).toBe(0)
@@ -30,7 +29,6 @@ test('actions outside their phase are rejected and change nothing', () => {
   expect(apply(run, { type: 'hero', index: 0 }).ok).toBe(false)
   expect(apply(run, { type: 'upgrade', index: 0 }).ok).toBe(false)
   expect(apply(run, { type: 'equip', find: 0 }).ok).toBe(false)
-  expect(apply(run, { type: 'enter' }).ok).toBe(false)
   expect(apply(run, { type: 'go', index: 9 }).ok).toBe(false)
   expect(apply(run, { type: 'advance' }).ok).toBe(false)
   expect(run).toEqual(before)
@@ -39,7 +37,5 @@ test('actions outside their phase are rejected and change nothing', () => {
   apply(run, { type: 'advance' })
   expect(apply(run, { type: 'advance' }).ok).toBe(false)
   expect(apply(run, { type: 'gear', index: 0 }).ok).toBe(false)
-  apply(run, { type: 'enter' })
-  expect(apply(run, { type: 'enter' }).ok).toBe(false)
 })
 

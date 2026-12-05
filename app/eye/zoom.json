@@ -5,7 +5,6 @@
 ["apply", "{\"type\":\"go\",\"index\":0}"],
 ["apply", "{\"type\":\"advance\"}"],
 ["wait", "1500"],
-["apply", "{\"type\":\"enter\"}"],
 ["step-until", "state.battle.stage === 'play'"],
 ["wait", "1200"],
 ["shows", "(window.hx = window.hy = window.model = undefined, true)"],

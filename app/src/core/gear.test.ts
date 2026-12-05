@@ -1,9 +1,9 @@
 import { OVERKILL_FROM } from './battle'
 import { expect, test } from 'vitest'
 import { spendStacks } from './stacks'
-import { enterAt, begun } from './roads'
+import { begun } from './roads'
 import { apply } from './apply'
-import { type Battle, type Effect, type Stats, type Unit } from './battle'
+import { isSoldier, type Battle, type Effect, type Stats, type Unit } from './battle'
 import { alienUnit } from './spawn'
 import { reshaped } from './grid'
 import { beat } from './roads'
@@ -40,7 +40,7 @@ test('any soldier wields any weapon: a melee one reaches the next tile and charg
   expect(hammer).toMatchObject({ range: MELEE_RANGE, damage: rifle.damage })
   apply(run, { type: 'go', index: 1 })
   apply(run, { type: 'advance' })
-  expect(run.battle!.reserve[0]).toMatchObject({ stance: 'rush', weapon: 'hammer' })
+  expect(run.battle!.units.find(isSoldier)).toMatchObject({ stance: 'rush', weapon: 'hammer' })
 })
 
 /** A run whose soldier has found `gear`. */
@@ -58,7 +58,6 @@ function duel(gear: Omit<Gear, 'id'>): { battle: Battle; soldier: Unit; alien: U
   apply(run, { type: 'go', index: 1 })
   apply(run, { type: 'advance' })
   // War drums pay off only on a kill, so they leave a duel as it is.
-  enterAt(run)
   const battle = run.battle!
   Object.assign(battle, { goal: 'cross', uplink: null, extract: null, quarry: false, waves: [], twist: null })
   battle.ground.fill('pavement')

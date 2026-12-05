@@ -1,5 +1,5 @@
 // Test helpers that lay a leg's stops and send the hero in.
-import { apply, type Result } from './apply'
+import { apply } from './apply'
 import { createRun, legOf } from './run'
 import { type Run } from './run-state'
 import { type Stop } from './run-state'
@@ -24,11 +24,6 @@ export function atKey(run: Run): void {
   leg.columns.at(-1)![0].stop ??= { kind: 'key', risk: 'standard', goal: 'cross', terrain: 'compound', challenge: null, twist: null, aliens: [] }
   run.stop = leg.columns.length - 1
   leg.path = [...Array<number>(run.stop).fill(-1), 0]
-}
-
-/** For tests: makes the landing. */
-export function enterAt(run: Run): Result {
-  return apply(run, { type: 'enter' })
 }
 
 /** For tests: a run of `seed` under way, its hero the first candidate, a Deadeye with a plain rifle and its starter deck. */
@@ -65,7 +60,6 @@ export function field(weapon: WeaponId, at: [number, number][], range = WEAPONS[
   const run = begun(1)
   apply(run, { type: 'go', index: 1 })
   apply(run, { type: 'advance' })
-  enterAt(run)
   const b = run.battle!
   const hero = b.units.find(isSoldier)!
   const template = b.units.find((u) => u.side === 'alien')!

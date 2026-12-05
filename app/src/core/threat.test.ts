@@ -1,6 +1,6 @@
 import { beforeAll, expect, test } from 'vitest'
 import { apply } from './apply'
-import { enterAt, begun } from './roads'
+import { begun } from './roads'
 import { isSoldier, type Battle, type Unit } from './battle'
 import { reshaped } from './grid'
 import { ALIENS, alienStats, type AlienKind } from './aliens'
@@ -16,7 +16,6 @@ function arena(aliens: { kind: AlienKind; x: number; y: number }[]): { battle: B
   const run = begun(1)
   apply(run, { type: 'go', index: 1 })
   apply(run, { type: 'advance' })
-  enterAt(run)
   const battle = run.battle!
   Object.assign(battle, { goal: 'cross', uplink: null, extract: null, quarry: false, waves: [] })
   for (const layer of [battle.bulk, battle.height]) layer.fill(0)

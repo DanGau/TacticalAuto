@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { alienStats } from './aliens'
-import { enterAt, begun } from './roads'
+import { begun } from './roads'
 import { apply } from './apply'
 import { GRID, type Battle } from './battle'
 import { crumble } from './grid'
@@ -16,7 +16,6 @@ function duel(twist: Twist | null): Battle {
   const run = begun(1)
   apply(run, { type: 'go', index: 1 })
   apply(run, { type: 'advance' })
-  enterAt(run)
   const battle = run.battle!
   Object.assign(battle, { goal: 'cross', uplink: null, extract: null, quarry: false, waves: [], twist })
   battle.ground.fill('pavement')

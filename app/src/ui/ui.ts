@@ -4,26 +4,20 @@ import type { Action } from '../core/apply'
 import { nextStop } from '../core/run'
 import { type Run } from '../core/run-state'
 import { type Report } from '../core/run-state'
-import { makes } from '../core/hero'
 import { battlePage, runSummary } from './summary'
 import { installDefs } from './defs'
 import { installTips } from './tip'
 import { acquired, choice, loot, modal, stopReport } from './aftermath'
-import { ALIENS } from '../core/aliens'
 import { TWISTS } from '../core/twists'
 import { CHALLENGES } from '../core/challenges'
 import { type Battle, CHRONO_EVERY } from '../core/battle'
 import { HOLD_ROUNDS } from '../core/goals'
 import { missionOrder, THREATS } from '../core/objectives'
-import { button, describe, rich, STOP_NAMES } from './html'
-import { DRAW, ENERGY } from '../core/turn'
+import { STOP_NAMES } from './html'
 import type { View } from '../view/view'
 import { createHand } from './pick'
 import { ARENA_KINDS } from '../core/arena-kinds'
 import { plain } from '../core/keywords'
-import { QUANTITIES } from '../core/quantities'
-import { pickCard, type Pick } from './cards'
-import { alienBlock } from './sheet'
 import { overworld, type Tab } from './overworld'
 import { drift, glide, viewNow } from './globe'
 import { collapse, deploy, expand } from './select'
@@ -42,8 +36,9 @@ export interface Ui {
 function status(run: Run): string {
   const battle = run.battle
   if (run.phase !== 'battle' || !battle) return ''
-  const title = missionOrder(run)
-  if (battle.phase === 'deploy') return title
+  const ground = ARENA_KINDS[battle.arenaKind]
+  const test = battle.challenge ? ` · <span title="${plain(`${THREATS[battle.challenge]} ${CHALLENGES[battle.challenge].test}`)}">${CHALLENGES[battle.challenge].icon} ${CHALLENGES[battle.challenge].name}</span>` : ''
+  const title = `${missionOrder(run)}${test} · <span title="${plain(ground.text)}">${ground.icon} ${ground.name}</span>${battle.twist ? ` · <span title="${plain(TWISTS[battle.twist].text)}">${TWISTS[battle.twist].icon} ${TWISTS[battle.twist].name}</span>` : ''}`
   const rounds = battle.goal === 'hold' ? ` · held ${Math.min(battle.held, HOLD_ROUNDS)} of ${HOLD_ROUNDS} rounds` : ''
   const clock = battle.deadline !== null && battle.round < battle.deadline ? ` · reinforcements in ${battle.deadline - battle.round} rounds` : ''
   return `${title}${rounds}${clock}${counts(run, battle)}`
@@ -54,40 +49,11 @@ function counts(run: Run, battle: Battle): string {
   return run.relics.includes('chrono') ? ` · Chrono Coil: turn ${((battle.round + CHRONO_EVERY - 1) % CHRONO_EVERY) + 1} of ${CHRONO_EVERY}` : ''
 }
 
-/** Before the landing: the ground, what the battle tests, the twist, the aliens, and the rule of the turn. */
-function drop(run: Run, battle: Battle, armed: string | null): string {
-  const twist = battle.twist ? `<p title="${plain(TWISTS[battle.twist].text)}">${TWISTS[battle.twist].icon} <b>${TWISTS[battle.twist].name}</b></p>` : ''
-  const test = battle.challenge ? `<h2 class="challenge" title="${plain(CHALLENGES[battle.challenge].test)}">${CHALLENGES[battle.challenge].icon} ${rich(THREATS[battle.challenge])}</h2>` : ''
-  const clock = battle.deadline !== null ? `<p>⏱️ Reinforcements arrive in round ${battle.deadline}.</p>` : ''
-  const hint = `Each turn the hero moves on its own, then draws ${DRAW} cards and gains ${ENERGY} [Energy].`
-  return `${groundOf(run, battle)}${test}${clock}${twist}${foes(battle, armed)}<p class="auto">${rich(hint)}</p>${button({ type: 'enter' }, 'Deploy', 'primary', true)}`
-}
-
-/** The ground scouted: its name and what it does, and which of what the hero's build makes it multiplies. */
-function groundOf(run: Run, battle: Battle): string {
-  const ground = ARENA_KINDS[battle.arenaKind]
-  const yours = ground.reads.filter((q) => makes(run).includes(q)).map((q) => `${QUANTITIES[q].icon} ${QUANTITIES[q].name}`)
-  return `<h2 class="challenge ground" title="${plain(ground.text)}">${ground.icon} ${ground.name}</h2><p class="ground-text">${describe(ground.text, { reads: ground.reads })}${yours.length > 0 ? ` <b>${yours.join(' and ')} pays here.</b>` : ''}</p>`
-}
-
-/** The encounter: each alien kind on the deploy screen and how many; tapped, its stat block. Burrowers stay hidden. */
-function foes(battle: Battle, armed: string | null): string {
-  const seen = battle.units.filter((u) => u.side === 'alien' && u.kind && u.kind !== 'burrower')
-  const kinds = [...new Set(seen.map((u) => u.kind!))]
-  const picks = kinds.map((kind): Pick => {
-    const like = seen.filter((u) => u.kind === kind)
-    return { key: `a${kind}`, look: 'foe', body: `${like.length} ${ALIENS[kind].name}${like.length > 1 ? 's' : ''}`, detail: alienBlock(kind, like[0].stats), go: '' }
-  })
-  const open = picks.find((p) => p.key === armed)
-  return `<div class="foes">${picks.map((p) => pickCard(p, armed)).join('')}</div>${open ? open.detail : ''}`
-}
-
 /** Turns clicks into actions and hands them to `act`; `view` is the board they are read on. */
 export function createUi(act: (action: Action) => void, view: View): Ui {
   const statusLine = document.getElementById('status')!
   const overlay = document.getElementById('panel')!
   installTips(overlay)
-  const dropPanel = document.getElementById('drop')!
   const handEl = document.getElementById('hand')!
   // A hand card's definitions hide neither the units on the board nor the buttons over the hand.
   const reread = installDefs((host) => {
@@ -97,7 +63,6 @@ export function createUi(act: (action: Action) => void, view: View): Ui {
     return [...bodies, ...[...handEl.querySelectorAll('.targets')].map((e) => e.getBoundingClientRect())]
   }, () => !!handEl.querySelector('.tcard.on'))
   const showHand = createHand(handEl, view, act, reread)
-  let choosing: Battle | null = null
   /** Whether the shop's deck is open to remove a card. */
   let removing = false
   /** The report the player has continued past. */
@@ -188,29 +153,6 @@ export function createUi(act: (action: Action) => void, view: View): Ui {
     }
   }
 
-  function showDrop(run: Run): void {
-    const battle = run.phase === 'battle' && run.battle?.phase === 'deploy' ? run.battle : null
-    dropPanel.hidden = !battle
-    if (!battle) return
-    if (battle !== choosing) {
-      choosing = battle
-      armed = null
-    }
-    dropPanel.innerHTML = drop(run, battle, armed)
-  }
-
-  dropPanel.addEventListener('click', (e) => {
-    const target = (e.target as HTMLElement).closest('button')
-    if (!target) return
-    if (target.dataset.arm && armed !== target.dataset.arm) {
-      armed = target.dataset.arm
-      return showDrop(shown!)
-    }
-    if (target.dataset.action) {
-      armed = null
-      act(JSON.parse(target.dataset.action) as Action)
-    }
-  })
   addEventListener('resize', () => requestAnimationFrame(shrink))
 
   /** Sets the hero in to the stop it stands at: a fight dives down through the clouds to it. */
@@ -374,7 +316,6 @@ export function createUi(act: (action: Action) => void, view: View): Ui {
       statusLine.innerHTML = status(run)
       turnDial(run)
       render(run)
-      showDrop(run)
       showHand(run)
     },
   }

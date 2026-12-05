@@ -6,7 +6,7 @@ import { beforeAll, expect, test } from 'vitest'
 import { ALIENS, alienStats, HATCH_TURNS, melee, muster, NODE_EVERY, RAM_DAMAGE, REGEN_HEAL, type AlienKind } from './aliens'
 import { fury, hold, pounce, turned } from './brawlers'
 import { fightPath } from './pathing'
-import { enterAt, begun } from './roads'
+import { begun } from './roads'
 import { apply } from './apply'
 import { isSoldier, ACID_DAMAGE, BURST_DAMAGE, SPAWN_EVERY, SPIT_DAMAGE, GRID, type Battle, type Unit } from './battle'
 import { alienUnit } from './spawn'
@@ -35,7 +35,6 @@ function arena(aliens: { kind: AlienKind; x: number; y: number; boss?: boolean }
   const run = begun(1)
   apply(run, { type: 'go', index: 1 })
   apply(run, { type: 'advance' })
-  enterAt(run)
   const battle = run.battle!
   Object.assign(battle, { goal: 'cross', uplink: null, extract: null, quarry: false, waves: [] })
   battle.ground.fill('pavement')

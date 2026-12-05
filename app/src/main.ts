@@ -1,5 +1,4 @@
 // The browser entry: wires the run, view and UI, the battle loop, and window.debug.
-import { missionOrder } from './core/objectives'
 import { apply, type Action, type Result } from './core/apply'
 import type { GameEvent } from './core/combat-event'
 import { createRun } from './core/run'
@@ -7,7 +6,6 @@ import { type Run } from './core/run-state'
 import { step } from './core/step'
 import { targetsOf } from './core/turn'
 import { awaiting } from './core/combat'
-import { brief } from './ui/briefing'
 import { introduce, newcomers } from './ui/intro'
 import { createUi } from './ui/ui'
 import { beat, type Player } from './ui/beat'
@@ -68,8 +66,6 @@ export interface Debug {
   previewed(): ReturnType<View['previewed']>
   /** Where the tiles framed for the card picked up show in the window, and how wide a tile shows. */
   focused(): ReturnType<View['focused']>
-  /** Plays the deploy screen's intro in full. */
-  brief(): void
 }
 
 declare global {
@@ -85,27 +81,19 @@ document.getElementById('panel')!.innerHTML = '<p>Loading…</p>'
 const view = await createView()
 document.body.prepend(view.canvas)
 
-/** The battle last briefed, so each is briefed once, as its landing screen opens. */
-let briefed: Run['battle'] = null
-
 async function show(events: GameEvent[], animate: boolean): Promise<void> {
   log.add(state, events)
   await view.show(state, events, animate)
   ui.update(state)
-  if (state.battle?.phase === 'deploy' && state.battle !== briefed && !params.has('manual')) {
-    briefed = state.battle
-    void brief(view, state.battle, missionOrder(state))
-  }
 }
 
-/** What the view is showing outside the battle loop, which the loop waits for: the landing plays before the first beat. */
+/** What the view is showing outside the battle loop, which the loop waits for. */
 let showing = Promise.resolve()
 
 function act(action: Action): Result {
   const result = apply(state, action)
-  // The panels change at once, so the landing panel is gone before the landing plays.
   ui.update(state)
-  showing = show([], action.type === 'enter' && !params.has('manual'))
+  showing = show([], false)
   return result
 }
 
@@ -145,9 +133,6 @@ window.debug = {
   focused: () => view.focused(),
   aims: () => view.aims(),
   spots: () => view.spotted(),
-  brief() {
-    if (state.battle?.phase === 'deploy') void brief(view, state.battle, missionOrder(state), true)
-  },
 }
 
 await show([], false)

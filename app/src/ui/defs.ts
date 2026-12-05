@@ -1,7 +1,7 @@
 // The definitions panel: hovering a description, or holding a finger on it, shows each keyword it names, clear of it and of what it must not hide.
 
 /** What a description sits in. */
-const HOSTS = '.tcard, .pick, .side, .gear, .card, .detail, .prize, .described, .ground-text, .stopcard, .rule'
+const HOSTS = '.tcard, .pick, .side, .gear, .card, .detail, .prize, .described, .stopcard, .rule'
 /** How long a finger holds before the panel shows, and how far it may stray, in milliseconds and pixels. */
 export const HOLD_MS = 400
 export const STRAY = 10

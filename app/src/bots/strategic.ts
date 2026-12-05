@@ -206,7 +206,7 @@ function weakestCard(run: Run): number | null {
 export const resting = (rest?: number): Bot => (run) => {
   if (run.phase === 'reward') return reward(run)
   if (run.phase === 'select') return choose(run)
-  if (run.phase === 'battle') return run.battle!.phase === 'deploy' ? { type: 'enter' } : bestPlay(run.battle!, true)
+  if (run.phase === 'battle') return bestPlay(run.battle!, true)
   if (run.phase === 'shop') return shop(run)
   if (run.phase === 'event') {
     const options = EVENTS[run.event!].options.flatMap((option, i) => (!option.can || option.can(run) ? [i] : []))
