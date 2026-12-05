@@ -16,6 +16,9 @@ export const NODE_SPAWNS = 4
 export const POUNCE_REACH = 9
 export const RAM_DAMAGE = 2
 export const PACK_MAX = 3
+/** What a crusher's slam and a lancer's shot multiply a hit by; the Might a caller gives each other alien a turn. */
+export const WINDUP_DAMAGE = 2
+export const CALL_MIGHT = 1
 /** Plates a juggernaut has over its equipment's armor. */
 const PLATES = 3
 
@@ -45,6 +48,9 @@ export type AlienKind =
   | 'aegis'
   | 'kinhound'
   | 'zealot'
+  | 'crusher'
+  | 'lancer'
+  | 'caller'
 
 /** How much of a threat an alien is, as the map tells it before the fight. */
 export const DANGERS = ['small', 'medium', 'large'] as const
@@ -292,6 +298,36 @@ export const ALIENS: Record<AlienKind, AlienType> = {
     stance: 'rush',
     resists: [],
   },
+  crusher: {
+    name: 'Crusher',
+    text: `Melee only. Winds up a turn, then hits every adjacent tile for ${WINDUP_DAMAGE}× damage. [Stun] cancels.`,
+    intro: 'It rears up before it strikes. Do not be beside it when it comes down.',
+    danger: 'large',
+    hp: 1.8,
+    stats: { range: 1, move: 4, damage: 4, strength: 5, jump: 1 },
+    stance: 'rush',
+    resists: [],
+  },
+  lancer: {
+    name: 'Lancer',
+    text: `Never moves. Sets up a turn, then shoots down the line for ${WINDUP_DAMAGE}× damage. [Stun] cancels.`,
+    intro: 'A long gun, slow to aim. Its line shows where the shot will go.',
+    danger: 'medium',
+    hp: 0.8,
+    stats: { move: 0, range: 12, damage: 3, strength: 1, jump: 0 },
+    stance: 'anchor',
+    resists: [],
+  },
+  caller: {
+    name: 'Caller',
+    text: `Never attacks. Keeps away. End of turn: other aliens gain ${CALL_MIGHT} [Might].`,
+    intro: 'It is not fighting. It is driving the others on. Silence it.',
+    danger: 'medium',
+    hp: 0.7,
+    stats: { range: 6, move: 5, damage: 0, strength: 1, jump: 3 },
+    stance: 'standoff',
+    resists: [],
+  },
 }
 
 /** Whether a kind fights only up close. */
@@ -345,6 +381,9 @@ export const PACKS: Pack[] = [
   { kinds: ['hiveNode', 'vise'], cost: 3, from: 3 },
   { kinds: ['mirror', 'zealot'], cost: 3, from: 4 },
   { kinds: ['turret', 'vise'], cost: 3, from: 1 },
+  { kinds: ['lancer', 'kinhound', 'kinhound'], cost: 3, from: 1 },
+  { kinds: ['crusher', 'swarmling', 'swarmling'], cost: 3, from: 2 },
+  { kinds: ['caller', 'zealot', 'vise'], cost: 3, from: 2 },
 ]
 
 /** The packs a mission of the given force sends, at the given depth: random picks that the force can pay for. */

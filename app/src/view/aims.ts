@@ -1,4 +1,4 @@
-// Dashed lines on the ground from each alien that will strike the hero to where the hero stands.
+// Dashed lines on the ground from each alien that will strike the hero to where the hero stands; the tiles a wound-up blow falls on.
 import type { MeshBasicMaterial } from 'three'
 import type { Battle, Tile } from '../core/battle'
 import { awaiting } from '../core/combat'
@@ -33,16 +33,39 @@ export function layOver(layer: Stage['aims'], shapes: Shapes): void {
   layer.add(mesh)
 }
 
-/** On the hero's turn, a line from each alien whose intent strikes the hero; for one that charges, its run grey first. Its board says for how much. */
+/** A wound-up blow's tile: a red wash with an inset rim, and a pip at its heart that says it lands next turn. */
+export function dangerTile(shapes: Shapes, t: Tile): void {
+  const y = spot(t.x, t.y).y + DECAL_LIFT * 4
+  shapes.flat(t.x - 0.46, t.y - 0.46, t.x + 0.46, t.y + 0.46, y, INTENT, 0.26)
+  const c: Point3[] = [
+    { x: t.x - 0.4, y, z: t.y - 0.4 },
+    { x: t.x + 0.4, y, z: t.y - 0.4 },
+    { x: t.x + 0.4, y, z: t.y + 0.4 },
+    { x: t.x - 0.4, y, z: t.y + 0.4 },
+  ]
+  for (let i = 0; i < 4; i++) shapes.band(c[i], c[(i + 1) % 4], RIM / ACROSS, INTENT, 0.9)
+  shapes.disc(t.x, t.y, y, 0.08, 0.08, INTENT, 0.95)
+}
+const RIM = 2
+
+/**
+ * On the hero's turn: each wound-up blow's tiles, a lancer's lined from it; and a line from each alien whose intent
+ * strikes the hero, for one that charges its run grey first. Its board says for how much.
+ */
 export function drawAims(s: Stage, battle: Battle): void {
   const shapes = new Shapes()
   const hero = heroOf(battle)
-  const on = hero && battle.phase === 'battle' && awaiting(battle) ? battle.intents.filter((i) => i.kind === 'attack' && i.target === hero.id) : []
-  s.aimed = on.flatMap((i) => {
+  const shown = hero && battle.phase === 'battle' && awaiting(battle) ? battle.intents : []
+  for (const i of shown.filter((i) => i.tiles)) {
     const alien = battle.units.find((u) => u.id === i.id)
-    if (!alien) return []
+    for (const t of i.tiles!) dangerTile(shapes, t)
+    if (alien?.kind === 'lancer' && i.tiles!.length > 0) aimLine(shapes, alien, i.tiles!.at(-1)!, INTENT, 0.6)
+  }
+  s.aimed = shown.flatMap((i) => {
+    const alien = battle.units.find((u) => u.id === i.id)
+    if (!alien || i.kind !== 'attack' || i.target !== hero!.id) return []
     if (i.from) aimLine(shapes, alien, i.from, COUNT, 0.7)
-    aimLine(shapes, i.from ?? alien, hero!)
+    if (!i.tiles) aimLine(shapes, i.from ?? alien, hero!)
     return [alien.id]
   })
   layOver(s.aims, shapes)

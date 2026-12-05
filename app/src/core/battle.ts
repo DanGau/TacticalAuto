@@ -268,6 +268,8 @@ export interface Unit {
   suppressed: number
   /** Mark stacks: while any, every hit on it does TUNING.markDamage more damage. At most MARK_MAX. */
   mark: number
+  /** A blow wound up to land on its next turn: the tiles, from it, in order. */
+  primed?: Tile[]
   /** Alien turns until the unit's recurring ability is ready: a psion's panic, a spawner's spawn. */
   cooldown: number
   /** Own turns its cloak has left: no enemy sees or targets it. Unset or 0 when not cloaked. */

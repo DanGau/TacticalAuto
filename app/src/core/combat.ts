@@ -13,6 +13,7 @@ import { thaw } from './stacks'
 import { advance, beginTurn, chargePath, heroOf, quiet, resolve } from './turn'
 import { walk } from './pathing'
 import { pounce } from './brawlers'
+import { release } from './windups'
 import { moved, wound } from './wound'
 import { POWERHOUSE_ARMOR, TURRET_DAMAGE } from './classes'
 import { has, onTile } from './fighters'
@@ -45,8 +46,14 @@ function alienActs(battle: Battle): GameEvent[] {
     battle.shooter = unit.id
     if (unit.panicked) {
       unit.panicked = false
+      unit.primed = undefined
       thaw(battle, unit)
       return [{ type: 'frozen', id: unit.id }]
+    }
+    if (unit.primed) {
+      const blow = release(battle, unit)
+      if (blow.length === 0) continue
+      return blow
     }
     const ran = charge(battle, unit)
     if (unit.hp <= 0) return ran

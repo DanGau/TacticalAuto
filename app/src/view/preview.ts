@@ -14,7 +14,7 @@ import { empty, Shapes, type Point3 } from './shapes'
 import { ACROSS, tall } from './space'
 import { drawChunks, drawGhost, fade, phantom, PIP_ROW, stand } from './sprites'
 import { STANDOFF, type Sprite, type Stage } from './stage'
-import { aimLine } from './aims'
+import { aimLine, dangerTile } from './aims'
 
 /** A unit's ghost, and where its middle shows in the window. */
 export interface Ghost {
@@ -111,6 +111,11 @@ export function foresee(s: Stage, of: Preview | null): void {
     s.preview.add(chunk)
     boards.push({ board: chunk, at: () => spot(sprite.tile.x, sprite.tile.y) })
     pulses.push((k) => (chunk.material.opacity = k))
+  }
+  // Wound-up blows stay shown, where the play leaves them.
+  for (const i of battle.intents) {
+    const turn = of.intents.find((c) => c.id === i.id)
+    for (const t of (turn ? turn.then : i)?.tiles ?? []) dangerTile(ground, t)
   }
   if (hero) answer(ground, battle, hero, of)
   const { mesh } = ground.build(true)

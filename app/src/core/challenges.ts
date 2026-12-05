@@ -13,12 +13,12 @@ export type ChallengeId = 'slog' | 'firingLine' | 'ironWall' | 'swarm' | 'scatte
  */
 export const CHALLENGES: Record<ChallengeId, { name: string; icon: string; test: string; volley?: true; grim: number[][] }> = {
   slog: { name: 'Slog', icon: '🌿', test: 'Small groups of shooters across [Mire] attack from the start.', volley: true, grim: [[2, 3, 4], [3, 4, 6], [5, 7, 8]] },
-  firingLine: { name: 'Firing Line', icon: '🎯', test: 'Long-range shooters on a ridge attack from the start.', volley: true, grim: [[2, 3, 4], [3, 4, 5], [4, 6, 7]] },
+  firingLine: { name: 'Firing Line', icon: '🎯', test: 'Lancers on a ridge line up from the start. Fast screens run ahead.', volley: true, grim: [[2, 3, 4], [3, 4, 5], [4, 6, 7]] },
   ironWall: { name: 'Iron Wall', icon: '🧱', test: 'Heavy [Armor] shrugs off small hits.', grim: [[2, 3, 4], [4, 6, 8], [7, 9, 11]] },
   swarm: { name: 'Swarm', icon: '🐜', test: 'Aliens flood in from every side.', grim: [[8, 12, 16], [14, 18, 22], [20, 24, 30]] },
   scattered: { name: 'Scattered', icon: '🗺️', test: 'Sentries stand far apart. When the clock runs out, reinforcements arrive.', grim: [[8, 12, 16], [12, 16, 20], [16, 20, 24]] },
-  bigOne: { name: 'Big One', icon: '👹', test: 'A huge alien with heavy [Armor], and escorts.', grim: [[1, 1, 2], [2, 3, 3], [3, 4, 5]] },
-  killBox: { name: 'Kill Box', icon: '💥', test: 'Land adjacent to a packed cluster that strikes first.', grim: [[3, 5, 6], [6, 8, 10], [9, 12, 15]] },
+  bigOne: { name: 'Big One', icon: '👹', test: 'A huge alien with heavy [Armor] winds up slams. Escorts crowd you.', grim: [[1, 1, 2], [2, 3, 3], [3, 4, 5]] },
+  killBox: { name: 'Kill Box', icon: '💥', test: 'Land adjacent to a packed cluster that strikes first. A Caller drives it on.', grim: [[3, 5, 6], [6, 8, 10], [9, 12, 15]] },
 }
 
 /** The challenges the hero meets, by leg and rung: harder ones arrive up each tier. */
@@ -51,12 +51,12 @@ export function drawChallenge(rng: { rng: number }, leg: number, rung: number, g
 /** Kinds in turn for each challenge's force; the first alien of `bigOne` is added by the mission as its boss. */
 const FORCES: Record<ChallengeId, AlienKind[]> = {
   slog: ['trooper', 'trooper', 'spitter'],
-  firingLine: ['trooper'],
+  firingLine: ['lancer', 'kinhound', 'kinhound', 'trooper'],
   ironWall: ['aegis', 'trooper', 'brute', 'vise'],
   swarm: ['swarmling', 'swarmling', 'kinhound', 'burster', 'swarmling', 'brute'],
   scattered: ['zealot', 'trooper', 'vise'],
-  bigOne: ['dreadhorn', 'zealot', 'brute', 'trooper'],
-  killBox: ['brute', 'kinhound', 'vise', 'trooper'],
+  bigOne: ['swarmling', 'swarmling', 'zealot', 'trooper'],
+  killBox: ['brute', 'kinhound', 'caller', 'vise', 'trooper', 'kinhound', 'brute', 'vise'],
 }
 
 /** What comes when a Scattered's clock runs out. */

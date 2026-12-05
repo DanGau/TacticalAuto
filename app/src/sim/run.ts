@@ -67,6 +67,13 @@ const STACKED = new Set(['incendiary', 'thermal', 'shatter', 'lockOn', 'fracture
 /** Whether card `id` pays per stack: by Mark, Burn or Chill on the target. */
 const perStack = (id: CardId) => !!(CARDS[id].perMark || CARDS[id].perBurn || CARDS[id].perChill || CARDS[id].marked)
 
+export interface KindTally {
+  met: number
+  dealt: number
+  killed: number
+  rounds: number
+}
+
 export interface RunResult {
   seed: number
   won: boolean
@@ -100,6 +107,8 @@ export interface RunResult {
   bridge: { offered: boolean; taken: boolean }
   /** Damage the hero dealt by card hits, by stacks, and by anything else: Turrets, Impacts, falls. */
   damage: { hit: number; stack: number; other: number }
+  /** By alien kind: those met in the fight, damage they dealt the hero, those killed and the rounds from engaging to falling, summed. */
+  kinds: Record<string, KindTally>
   /** The hardest hit the hero landed, and the card that landed it. */
   hardest: { damage: number; card: CardId | null; with: string[]; hero: string }
 }
@@ -119,7 +128,7 @@ function play(seed: number, next: (run: Run) => Action, loadout: Loadout = {}, r
     if (loadout.effect && run.hero?.gear && !run.hero.gear.effect) run.hero.gear.effect = loadout.effect
   }
   arm()
-  const result: RunResult = { seed, won: false, keys: 0, endedOn: 'battle', battles: 0, draws: 0, durations: [], moments: { falls: 0, fallKills: 0 }, jumps: {}, tolls: [], restForks: [], actions: [], taken: Array<number>(KEYS + 1).fill(0), deck: 0, rests: { safehouses: 0, medkits: 0 }, added: [], bridge: { offered: false, taken: false }, damage: { hit: 0, stack: 0, other: 0 }, hardest: { damage: 0, card: null, with: [], hero: '' } }
+  const result: RunResult = { seed, won: false, keys: 0, endedOn: 'battle', battles: 0, draws: 0, durations: [], moments: { falls: 0, fallKills: 0 }, jumps: {}, tolls: [], restForks: [], actions: [], taken: Array<number>(KEYS + 1).fill(0), deck: 0, rests: { safehouses: 0, medkits: 0 }, added: [], bridge: { offered: false, taken: false }, damage: { hit: 0, stack: 0, other: 0 }, kinds: {}, hardest: { damage: 0, card: null, with: [], hero: '' } }
   /** The card the hero last played, whose hits the events that follow are. */
   let playing: CardId | null = null
   let clock = { next: 0, done: 0 }
@@ -130,17 +139,36 @@ function play(seed: number, next: (run: Run) => Action, loadout: Loadout = {}, r
   let begun: [Run['battle'], number, number, boolean] = [null, 0, 0, false]
   /** The battle under way: the deck's size going in, turns played, and Energy left unspent with a card still playable. */
   let dealt = { deck: 0, turns: 0, wasted: 0 }
+  /** Each alien in the fight this battle: its kind and the round it engaged. */
+  let engaged = new Map<number, { kind: string; from: number }>()
+  const tally = (kind: string) => (result.kinds[kind] ??= { met: 0, dealt: 0, killed: 0, rounds: 0 })
   while (run.phase !== 'won' && run.phase !== 'lost') {
     const battle = run.battle
     if (run.phase === 'battle' && begun[0] !== battle) {
       begun = [battle, run.keys, health(run, run.hero), battle!.units.some((u) => u.boss || u.target)]
       hits = { max: 0, boss: battle!.units.find((u) => u.boss)?.id ?? -1, from: -1, rounds: null }
       dealt = { deck: run.deck.length, turns: 0, wasted: 0 }
+      engaged = new Map()
     }
     if (run.phase === 'battle' && battle!.phase === 'battle' && !awaiting(battle!)) {
+      for (const u of battle!.units)
+        if (u.side === 'alien' && u.kind && u.engaged && u.revealed && !engaged.has(u.id)) {
+          engaged.set(u.id, { kind: u.kind, from: battle!.round })
+          tally(u.kind).met++
+        }
       const played = timedFlow(run, clock)
       clock = played.clock
+      const hero = battle!.units.find((u) => u.soldier !== null)?.id
       for (const event of played.events) {
+        const by = 'id' in event ? engaged.get(event.id) : undefined
+        if (by && hero !== undefined) {
+          if ((event.type === 'shot' || event.type === 'spit') && event.target === hero) tally(by.kind).dealt += event.damage
+          if (event.type === 'rocket') tally(by.kind).dealt += event.hits.filter((h) => h.target === hero).reduce((sum, h) => sum + h.damage, 0)
+          if (event.type === 'death') {
+            tally(by.kind).killed++
+            tally(by.kind).rounds += battle!.round - by.from + 1
+          }
+        }
         if (event.type === 'fall') result.moments.falls++
         if (event.type === 'fall' && !!event.fatal) result.moments.fallKills++
         if (event.type === 'move') leaps += event.leaps ?? 0

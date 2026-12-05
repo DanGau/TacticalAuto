@@ -261,7 +261,7 @@ function standing(before: Battle, after: Battle): number {
   const meant = intents(after)
   const coming = meant.reduce((sum, i) => sum + (i.kind === 'attack' && i.target === hero.id ? (i.damage ?? 0) : 0), 0)
   const panic = meant.filter((i) => i.kind === 'ability' && i.target === hero.id).length
-  const civilians = meant.reduce((sum, i) => sum + (i.kind === 'attack' && i.target !== hero.id ? (i.damage ?? 0) : 0), 0)
+  const civilians = meant.reduce((sum, i) => sum + (i.kind === 'attack' && i.target !== undefined && i.target !== hero.id ? (i.damage ?? 0) : 0), 0)
   const block = hero.block ?? 0
   value -= Math.max(0, coming - block) + PANIC_THREAT * panic + civilians
   // A rescue pays for each civilian got out and for nearing the rest.

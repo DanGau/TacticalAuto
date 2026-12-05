@@ -245,6 +245,21 @@ export function byGoal(results: RunResult[]): string {
   }).join(', ')
 }
 
+/** By alien kind, those dealing the most a meeting first: met, damage to the hero a meeting, and rounds from engaging to falling. */
+export function byKind(results: RunResult[]): string {
+  const sum: Record<string, { met: number; dealt: number; killed: number; rounds: number }> = {}
+  for (const r of results)
+    for (const [kind, t] of Object.entries(r.kinds)) {
+      const s = (sum[kind] ??= { met: 0, dealt: 0, killed: 0, rounds: 0 })
+      s.met += t.met
+      s.dealt += t.dealt
+      s.killed += t.killed
+      s.rounds += t.rounds
+    }
+  const rows = Object.entries(sum).sort(([, a], [, b]) => b.dealt / b.met - a.dealt / a.met)
+  return ['kind           met  dmg/met  killed%  rounds to kill', ...rows.map(([k, t]) => `${k.padEnd(13)}${String(t.met).padStart(5)}${(t.dealt / t.met).toFixed(1).padStart(9)}${String(Math.round((100 * t.killed) / t.met)).padStart(9)}${(t.killed ? t.rounds / t.killed : 0).toFixed(1).padStart(16)}`)].join('\n')
+}
+
 export function formatDiagnosis(bot: string, results: RunResult[]): string {
   const of = rows(results)
   const head = `${bot}: challenge or mission, leg, battles, won%, health lost%, Energy wasted a turn`

@@ -17,6 +17,7 @@ import { chillUnit, kindle, markUnit, ride } from './stacks'
 import { moved, wound } from './wound'
 import { sight } from './sides'
 import { cloakOn, feed } from './abilities'
+import { blowDamage, primedTiles, primeTarget, struck } from './windups'
 import { randomInt } from './rng'
 
 /** Energy the hero gains each turn, and the cards it draws. */
@@ -27,13 +28,17 @@ export const HAND_MAX = 10
 /** The most Aim the hero holds. */
 export const AIM_MAX = 12
 
-/** What an alien will do on its turn, as the board stands: attack `target` for `damage`, from `from` once it charges there; use a power, move, or nothing while stunned. */
+/**
+ * What an alien will do on its turn, as the board stands: attack `target` for `damage`, from `from` once it charges there,
+ * or a wound-up blow on `tiles` and whoever stands there; wind a blow up on `target`; use a power, move, or nothing while stunned.
+ */
 export interface Intent {
   id: number
-  kind: 'attack' | 'ability' | 'move' | 'stunned'
+  kind: 'attack' | 'prime' | 'ability' | 'move' | 'stunned'
   target?: number
   damage?: number
   from?: Tile
+  tiles?: Tile[]
 }
 
 export const heroOf = (battle: Battle) => battle.units.find(isSoldier)
@@ -388,7 +393,7 @@ function go(battle: Battle, hero: Unit, path: Tile[], events: GameEvent[]): void
 
 /** The way a charging alien runs before it strikes on the enemy's turn: none while it has a target in reach, else its move toward one. */
 export function chargePath(battle: Battle, alien: Unit): Tile[] {
-  if (!charges(alien) || alien.surprised > 0 || alien.panicked || alien.frozen) return []
+  if (!charges(alien) || alien.primed || alien.surprised > 0 || alien.panicked || alien.frozen) return []
   const humans = battle.units.filter((u) => u.side === 'human' && !u.cloaked)
   return humans.some((u) => canShoot(battle, alien, u, Math.max(1, alien.stats.range))) ? [] : fightPath(battle, alien)
 }
@@ -411,7 +416,7 @@ export function intents(battle: Battle): Intent[] {
     }
     if (!u.revealed) continue
     const intent = intentOf(battle, u)
-    out.push(end && intent.kind === 'attack' ? { ...intent, from: { ...end } } : intent)
+    out.push(end && (intent.kind === 'attack' || intent.kind === 'prime') ? { ...intent, from: { ...end } } : intent)
   }
   for (const [u, at] of back) Object.assign(u, at)
   return out
@@ -428,6 +433,16 @@ function intentOf(battle: Battle, alien: Unit): Intent {
     return near ? { id, kind: 'attack', target: near.id, damage: BURST_DAMAGE } : { id, kind: 'move' }
   }
   if (alien.kind === 'incubator') return { id, kind: 'ability' }
+  if (alien.primed) {
+    const hit = struck(battle, alien)
+    const target = hit.find(isSoldier) ?? hit[0]
+    return { id, kind: 'attack', damage: blowDamage(battle, alien, target), tiles: primedTiles(battle, alien), ...(target && { target: target.id }) }
+  }
+  if (alien.kind === 'crusher' || alien.kind === 'lancer') {
+    const target = primeTarget(battle, alien)
+    return target ? { id, kind: 'prime', target: target.id } : { id, kind: 'move' }
+  }
+  if (alien.kind === 'caller') return { id, kind: 'ability' }
   const inReach = humans.filter((u) => canShoot(battle, alien, u, alien.stats.range))
   // An alien shoots the hero when it can, a civilian only with no shot at the hero.
   const target = inReach.find(isSoldier) ?? inReach[0]

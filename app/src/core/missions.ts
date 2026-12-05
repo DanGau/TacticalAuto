@@ -38,9 +38,9 @@ export function missionAt(run: Run, kind: Mission['kind'], risk: Risk, goal: Goa
 
 /**
  * The aliens of a mission: mustered at random for its force. A kind's health never changes;
- * deeper along the road aliens are better equipped: a point of armor every second step and of damage every fourth. A key or final mission adds a boss, a trooper built up by the keys
+ * deeper along the road aliens are better equipped: a point of armor every second step and of damage every fourth. A key or final mission adds a boss, a crusher built up by the keys
  * already won: each adds health, armor and an escort, a zealot and a vise in turn; from the second satellite on it hits harder and
- * spawns swarmlings, and from the third it shoots farther.
+ * spawns swarmlings,.
  */
 export function aliensOf(run: Run, mission: Mission, mustered?: AlienKind[], challenge: ChallengeId | null = null): Alien[] {
   const tier = depth(run)
@@ -81,9 +81,9 @@ export function aliensOf(run: Run, mission: Mission, mustered?: AlienKind[], cha
     const rung = extraction ? 2 : rungOf(run.stop)
     const big = bigOneStats(run.keys, rung, BASE_STATS)
     // A leg's boss is the build's test: long to kill, so a hero whose pieces pay off ends it sooner, but no harder hitting.
-    const stats = { ...big, ...(extraction ? { hp: Math.round(big.hp * LEG_BOSS.hp), damage: big.damage - LEG_BOSS.damage } : { hp: Math.round(big.hp * ELITE_HP) }), range: BASE_STATS.range + (k >= 2 ? 1 : 0) }
+    const stats = { ...big, ...(extraction ? { hp: Math.round(big.hp * LEG_BOSS.hp), damage: big.damage - LEG_BOSS.damage } : { hp: Math.round(big.hp * ELITE_HP) }), range: 1 }
     const escorts = Array.from({ length: escort }, (_, i) => alien(i % 2 === 0 ? 'zealot' : 'vise'))
-    aliens.unshift({ kind: 'trooper', stats, stance: 'balanced', boss: true, spawns: extraction && k >= 1, target: true, resists: [], exam: run.bosses[k] }, ...escorts)
+    aliens.unshift({ kind: 'crusher', stats, stance: 'rush', boss: true, spawns: extraction && k >= 1, target: true, resists: [], exam: run.bosses[k] }, ...escorts)
   }
   return aliens
 }

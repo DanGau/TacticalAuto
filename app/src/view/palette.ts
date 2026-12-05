@@ -88,6 +88,9 @@ export const ALIEN_LOOK: Record<AlienKind, { color: number; scale: number }> = {
   aegis: { color: 0xd4b44a, scale: 1.2 },
   kinhound: { color: 0xc9a27a, scale: 0.75 },
   zealot: { color: 0xe8332a, scale: 1.1 },
+  crusher: { color: 0x8c3a5a, scale: 1.55 },
+  lancer: { color: 0x9ad0e6, scale: 1 },
+  caller: { color: 0xf0a8ff, scale: 0.95 },
 }
 
 /** A colour lightened toward white, a step for each level of height, so high ground reads at a glance. */

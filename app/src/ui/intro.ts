@@ -75,6 +75,15 @@ const PORTRAITS: Partial<Record<AlienKind, string>> = {
     <path d="M100 66 L100 160 M72 104 L128 104" stroke="#6a5a20" stroke-width="5"/>`,
   zealot: `<path d="M100 20 Q120 60 150 50 Q140 90 170 100 Q130 110 140 150 Q110 130 100 180 Q90 130 60 150 Q70 110 30 100 Q60 90 50 50 Q80 60 100 20Z" fill="#ff8a3d" opacity="0.6"/>
     <ellipse cx="100" cy="112" rx="40" ry="46" fill="#e8332a"/><path d="M80 96 L96 104 M120 96 L104 104" stroke="#10141c" stroke-width="5"/>`,
+  crusher: `<rect x="20" y="160" width="160" height="30" fill="#ff5a5a" opacity="0.25"/><ellipse cx="100" cy="128" rx="58" ry="42" fill="#8c3a5a"/>
+    ${[-1, 1].map((s) => `<path d="M${100 + s * 46} 110 Q${100 + s * 76} 60 ${100 + s * 52} 28 L${100 + s * 30} 40 Q${100 + s * 48} 70 ${100 + s * 30} 100Z" fill="#5c2238"/>`).join('')}
+    <circle cx="86" cy="116" r="5" fill="#ffd166"/><circle cx="114" cy="116" r="5" fill="#ffd166"/>`,
+  lancer: `<line x1="20" y1="70" x2="196" y2="70" stroke="#ff5a5a" stroke-width="3" stroke-dasharray="10 6" opacity="0.7"/>
+    <path d="M60 180 L80 120 L120 120 L140 180Z" fill="#4a6a78"/><ellipse cx="100" cy="104" rx="30" ry="26" fill="#9ad0e6"/>
+    <rect x="96" y="64" width="90" height="10" rx="4" fill="#2a3a42"/><circle cx="92" cy="98" r="6" fill="#ff5555"/>`,
+  caller: `${[34, 50, 66].map((r) => `<path d="M${100 - r} ${70 - r / 3} Q100 ${40 - r} ${100 + r} ${70 - r / 3}" stroke="#f0a8ff" stroke-width="3" fill="none" opacity="0.6"/>`).join('')}
+    <ellipse cx="100" cy="130" rx="34" ry="46" fill="#f0a8ff"/><ellipse cx="100" cy="104" rx="14" ry="10" fill="#3a1a40"/>
+    <circle cx="88" cy="132" r="4" fill="#10141c"/><circle cx="112" cy="132" r="4" fill="#10141c"/>`,
 }
 
 /**

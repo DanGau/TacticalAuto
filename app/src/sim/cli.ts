@@ -6,7 +6,7 @@ import { DECKS, formatDecks } from './deck'
 import { playAll } from './pool'
 import { formatRest, POLICIES } from './rest'
 import { formatPower, loadoutOf, SINGLES } from './power'
-import { byBattle, byGoal, formatDiagnosis, formatReport, ranked, report, OPENING_FLOOR, STRATEGIC_FLOOR, BOSS_ROUNDS_FLOOR, HIT_CEILING } from './report'
+import { byBattle, byGoal, formatDiagnosis, byKind, formatReport, ranked, report, OPENING_FLOOR, STRATEGIC_FLOOR, BOSS_ROUNDS_FLOOR, HIT_CEILING } from './report'
 import { OPENING } from '../core/progress'
 import { CELLS, formatCross } from './cross'
 
@@ -83,6 +83,6 @@ if (values.cross) {
   if (values.floor && summary.hits.bossRounds < BOSS_ROUNDS_FLOOR) summary.failures.push(`a late boss falls in ${summary.hits.bossRounds} rounds by median, under the floor of ${BOSS_ROUNDS_FLOOR}: heroes hit too hard for bosses`)
   if (values.floor && summary.hits.max > HIT_CEILING) summary.failures.push(`a hero hit for ${summary.hits.max}, over the ceiling of ${HIT_CEILING}: bonuses stack too high`)
   console.log(values.json ? JSON.stringify(summary) : formatReport(summary))
-  if (values.diagnose) console.log(`\nby battle:\n${byBattle(results)}\nby goal: ${byGoal(results)}\n${formatDiagnosis(values.bot, results)}`)
+  if (values.diagnose) console.log(`\nby battle:\n${byBattle(results)}\nby goal: ${byGoal(results)}\n${formatDiagnosis(values.bot, results)}\n\nby alien:\n${byKind(results)}`)
   if (summary.failures.length > 0) process.exitCode = 1
 }

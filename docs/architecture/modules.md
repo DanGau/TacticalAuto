@@ -28,6 +28,7 @@ Where each system lives under `app/src/`. Each file's first line says what it ow
 | `attack.ts` | A shot and what a hit or kill sets off |
 | `brawlers.ts` | Rules of aliens that fight up close: charge, pounce, hold, ram, shield, pack, fury |
 | `threat.ts` | What a hero gains by shooting an alien: harm stopped over hits to kill |
+| `windups.ts` | Blows that land a turn late: a crusher's slam, a lancer's shot; their tiles, winding up, landing |
 | `abilities.ts` | Actions in place of a shot: alien powers; cloaking |
 | `wound.ts` | Damage landing, what it sets off, the battle tally |
 | `stacks.ts` | Stacks a fight builds and what they set off: burn, chill and freezing and how they cancel, moving, Might, exposure, every-Nth hits; payoffs that spend them |
@@ -72,7 +73,7 @@ Where each system lives under `app/src/`. Each file's first line says what it ow
 | `preview.ts` | What the card in hand would do, shown on the board: ghosts, health chunks, boards, tiles |
 | `badges.ts` | The stacks and counts over a unit's head, the same size on any screen |
 | `marks.ts` | Ground marks: the way in, goals, fences, acid, fog, glows |
-| `aims.ts` | Dashed lines from each alien about to strike the hero to it |
+| `aims.ts` | Dashed lines from each alien about to strike the hero to it; a wound-up blow's tiles |
 | `board.ts` | Building the battlefield's ground, props, walls, roofs |
 | `edges.ts` | The ground's edge lines, each drawn once |
 | `props.ts` | Boxes props and walls are drawn from; trees |

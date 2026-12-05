@@ -115,6 +115,7 @@ const glow = (unit: Unit): Unit => ({
   cooldown: 0,
   cloaked: 0,
   healed: undefined,
+  primed: undefined,
 })
 
 const known = (unit: Unit) => unit.side === 'human' || unit.revealed
@@ -267,7 +268,8 @@ function marksOf(battle: Battle, index: number, target: number | null, all: Outc
   return out
 }
 
-const likeIntent = (a: Intent | null, b: Intent | null) => a?.kind === b?.kind && a?.target === b?.target && a?.damage === b?.damage && !a?.from === !b?.from
+const tilesKey = (i: Intent | null) => (i?.tiles ?? []).map((t) => `${t.x},${t.y}`).join(' ')
+const likeIntent = (a: Intent | null, b: Intent | null) => a?.kind === b?.kind && a?.target === b?.target && a?.damage === b?.damage && !a?.from === !b?.from && tilesKey(a) === tilesKey(b)
 
 function intentsOf(battle: Battle, all: Outcome[]): Preview['intents'] {
   return battle.units.filter((u) => u.side === 'alien' && u.revealed).flatMap((u) => {

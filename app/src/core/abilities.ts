@@ -1,11 +1,23 @@
 // Actions in place of a shot: alien powers; and cloaking.
 import { alienSrc } from './sources'
-import { type Battle, type Unit, CLOAK_TURNS, SPIT_DAMAGE, ACID_TURNS, PSI_RANGE, PSI_COOLDOWN } from './battle'
+import { type Battle, type Unit, CLOAK_TURNS, SPIT_DAMAGE, ACID_TURNS, PSI_RANGE, PSI_COOLDOWN, MIGHT_MAX } from './battle'
 import { distance } from './grid'
 import type { GameEvent } from './combat-event'
 import { nearest } from './fighters'
 import { canShoot, lineOfSight } from './sight'
 import { wound } from './wound'
+import { CALL_MIGHT } from './aliens'
+import { prime, windsUp } from './windups'
+
+/** Rally: every other alien in the fight gains CALL_MIGHT Might. */
+function rally(battle: Battle, unit: Unit): GameEvent[] {
+  return battle.units
+    .filter((u) => u.side === 'alien' && u !== unit && u.engaged && u.hp > 0 && u.might < MIGHT_MAX)
+    .map((u) => {
+      u.might = Math.min(MIGHT_MAX, u.might + CALL_MIGHT)
+      return { type: 'feed', src: alienSrc(unit), id: u.id, damage: u.might }
+    })
+}
 
 /** Spit: the nearest unit the spitter can shoot is hit, and acid is left on its tile. */
 export function spit(battle: Battle, unit: Unit): GameEvent[] {
@@ -34,6 +46,11 @@ export function panic(battle: Battle, unit: Unit): GameEvent[] {
 /** What an alien does in place of a shot, by its kind; empty if it shoots, or has nothing to do. */
 export function alienAction(battle: Battle, unit: Unit): GameEvent[] | null {
   if (unit.kind === 'incubator') return []
+  if (windsUp(unit)) {
+    prime(battle, unit)
+    return []
+  }
+  if (unit.kind === 'caller') return rally(battle, unit)
   if (unit.kind === 'spitter') return spit(battle, unit)
   if (unit.kind === 'psion') {
     const events = panic(battle, unit)
